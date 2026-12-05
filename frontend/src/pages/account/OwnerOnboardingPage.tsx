@@ -47,7 +47,7 @@ const STATUS_META: Record<
     badgeVariant: 'amber',
     title: 'Your owner profile is pending verification review',
     description:
-      'Your details have been submitted. Only authorized ParkEase administrators can approve or reject owner verification.',
+      'Your details have been submitted. Only authorized Parqorbit administrators can approve or reject owner verification.',
   },
   APPROVED: {
     label: 'APPROVED',

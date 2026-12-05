@@ -83,5 +83,7 @@ export interface AdminOverviewResponse {
     pendingOwnerReviews: number
     pendingListingReviews?: number
     approvedListings?: number
+    totalBookings?: number
+    activeSessions?: number
   }
 }

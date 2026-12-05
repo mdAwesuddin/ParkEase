@@ -7,7 +7,7 @@ export function OwnerLoginPage() {
       intendedRole="OWNER"
       portalTag="Space Owner Portal"
       heading="Sign in as a parking owner"
-      subheading="Verify your email with a 6-digit code to access owner onboarding. Existing ParkEase customers can use their same email to add owner access."
+      subheading="Verify your email with a 6-digit code to access owner onboarding. Existing Parqorbit customers can use their same email to add owner access."
       emailPlaceholder="partner@propertygroup.com"
       submitLabel="Send Owner Verification Code"
       redirectPath="/owner/onboarding"

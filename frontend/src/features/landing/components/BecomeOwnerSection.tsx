@@ -34,7 +34,7 @@ export function BecomeOwnerSection() {
 
             <p className="text-base text-slate-300 leading-relaxed">
               Commercial garages, mixed-use residential courtyards, and weekday office decks
-              often sit empty during off-peak hours. ParkEase is designed to give property
+              often sit empty during off-peak hours. Parqorbit is designed to give property
               owners clear scheduling, vehicle-size rules, and a dedicated owner workspace.
             </p>
 

@@ -30,7 +30,13 @@ const MOCK_PUBLIC_LISTING = {
   entranceLongitude: -122.3404,
   entranceInstructions: 'Use south lane off Alaskan Way.',
   rules: 'Maximum height 210 cm.',
-  currency: 'USD',
+  currency: 'INR',
+  paymentPolicy: 'AFTER_PARKING' as const,
+  acceptingBookings: true,
+  bufferMinutes: 15,
+  gracePeriodMinutes: 15,
+  overtimeMultiplier: 1.5,
+  freeCancellationMinutes: 60,
   publishedAt: '2026-12-05T10:00:00.000Z',
   distanceMeters: 420,
   capacityNotice: 'OWNER_CONFIGURED_CAPACITY',
@@ -161,7 +167,9 @@ describe('Customer Discovery & Parking Detail Pages', () => {
     expect(screen.getByText(/owner-configured total bays/i)).toBeInTheDocument()
     expect(screen.getAllByText('Overnight').length).toBeGreaterThanOrEqual(2)
 
-    const bookButton = screen.getByRole('button', { name: /book parking space/i })
-    expect(bookButton).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /check availability & price quote/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /sign in as driver to reserve/i })).toBeInTheDocument()
   })
 })

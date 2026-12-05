@@ -165,7 +165,25 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
   const [category, setCategory] = useState<ParkingCategory>(
     initialListing?.category ?? 'COVERED_GARAGE',
   )
-  const [currency, setCurrency] = useState(initialListing?.currency ?? 'USD')
+  const [currency, setCurrency] = useState(initialListing?.currency ?? 'INR')
+  const [paymentPolicy, setPaymentPolicy] = useState<'UPFRONT' | 'AFTER_PARKING' | 'BOTH'>(
+    initialListing?.paymentPolicy ?? 'AFTER_PARKING',
+  )
+  const [acceptingBookings, setAcceptingBookings] = useState<boolean>(
+    initialListing?.acceptingBookings ?? true,
+  )
+  const [bufferMinutes, setBufferMinutes] = useState(
+    String(initialListing?.bufferMinutes ?? 15),
+  )
+  const [gracePeriodMinutes, setGracePeriodMinutes] = useState(
+    String(initialListing?.gracePeriodMinutes ?? 15),
+  )
+  const [overtimeMultiplier, setOvertimeMultiplier] = useState(
+    String(initialListing?.overtimeMultiplier ?? 1.5),
+  )
+  const [freeCancellationMinutes, setFreeCancellationMinutes] = useState(
+    String(initialListing?.freeCancellationMinutes ?? 60),
+  )
   const [rules, setRules] = useState(initialListing?.rules ?? '')
   const [contactName, setContactName] = useState(initialListing?.contactName ?? '')
   const [contactPhone, setContactPhone] = useState(initialListing?.contactPhone ?? '')
@@ -325,6 +343,12 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
       contactEmail: contactEmail.trim() || null,
       rules: rules.trim() || null,
       currency,
+      paymentPolicy,
+      acceptingBookings,
+      bufferMinutes: Math.max(0, Number(bufferMinutes) || 0),
+      gracePeriodMinutes: Math.max(0, Number(gracePeriodMinutes) || 0),
+      overtimeMultiplier: Math.max(1, Number(overtimeMultiplier) || 1.5),
+      freeCancellationMinutes: Math.max(0, Number(freeCancellationMinutes) || 0),
       capacities: enabledCapacities,
       pricing: mappedPricing,
       amenityCodes: selectedAmenities,
@@ -1105,8 +1129,8 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                   ...prev,
                   {
                     vehicleType: 'EV',
-                    hourlyRate: '8',
-                    dailyRate: '32',
+                    hourlyRate: '80',
+                    dailyRate: '400',
                     overnightRate: '',
                     minDurationMinutes: '60',
                     additionalCharges: '',
@@ -1117,6 +1141,85 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
             >
               + Add Vehicle-Specific Pricing Rule
             </Button>
+
+            <div className="pt-4 border-t border-slate-200 space-y-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-navy">
+                Payment Policy &amp; Reservation Rules
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="listing-payment-policy">Owner Payment Policy</Label>
+                  <select
+                    id="listing-payment-policy"
+                    value={paymentPolicy}
+                    onChange={(e) =>
+                      setPaymentPolicy(e.target.value as 'UPFRONT' | 'AFTER_PARKING' | 'BOTH')
+                    }
+                    className="flex h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-brand-navy"
+                  >
+                    <option value="AFTER_PARKING">After Parking (Pay at Check-Out)</option>
+                    <option value="UPFRONT">Upfront Payment (Temporary Hold)</option>
+                    <option value="BOTH">Both (Customer Choice)</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="listing-buffer-mins">Turnaround Buffer (mins)</Label>
+                  <Input
+                    id="listing-buffer-mins"
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={bufferMinutes}
+                    onChange={(e) => setBufferMinutes(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="listing-grace-mins">Checkout Grace Period (mins)</Label>
+                  <Input
+                    id="listing-grace-mins"
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={gracePeriodMinutes}
+                    onChange={(e) => setGracePeriodMinutes(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="listing-overtime-mult">Overtime Rate Multiplier</Label>
+                  <Input
+                    id="listing-overtime-mult"
+                    type="number"
+                    step="0.1"
+                    min={1}
+                    max={5}
+                    value={overtimeMultiplier}
+                    onChange={(e) => setOvertimeMultiplier(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="listing-cancel-cutoff">Free Cancellation Cutoff (mins)</Label>
+                  <Input
+                    id="listing-cancel-cutoff"
+                    type="number"
+                    min={0}
+                    max={10080}
+                    value={freeCancellationMinutes}
+                    onChange={(e) => setFreeCancellationMinutes(e.target.value)}
+                  />
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-brand-navy cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={acceptingBookings}
+                      onChange={(e) => setAcceptingBookings(e.target.checked)}
+                      className="h-4 w-4 accent-teal-600"
+                    />
+                    Accepting Online Bookings
+                  </label>
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
       )}

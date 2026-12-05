@@ -34,7 +34,14 @@ export function createAdminRouter(deps: {
     ...adminGuard,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const [totalUsers, pendingOwners, pendingListings, approvedListings] = await Promise.all([
+        const [
+          totalUsers,
+          pendingOwners,
+          pendingListings,
+          approvedListings,
+          totalBookings,
+          activeSessions,
+        ] = await Promise.all([
           deps.prisma.user.count(),
           deps.prisma.ownerProfile.count({
             where: { ownerVerificationStatus: OwnerVerificationStatus.PENDING_REVIEW },
@@ -44,6 +51,10 @@ export function createAdminRouter(deps: {
           }),
           deps.prisma.parkingListing.count({
             where: { status: ListingStatus.APPROVED },
+          }),
+          deps.prisma.booking.count(),
+          deps.prisma.parkingSession.count({
+            where: { status: 'ACTIVE' },
           }),
         ])
 
@@ -58,6 +69,8 @@ export function createAdminRouter(deps: {
               pendingOwnerReviews: pendingOwners,
               pendingListingReviews: pendingListings,
               approvedListings,
+              totalBookings,
+              activeSessions,
             },
           },
         })

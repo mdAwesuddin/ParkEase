@@ -80,14 +80,24 @@ export function CustomerAccountPage() {
               Welcome back{user.customerProfile?.displayName ? `, ${user.customerProfile.displayName}` : ''}
             </h1>
             <p className="text-sm text-slate-600">
-              Manage your verified driver account and active ParkEase roles.
+              Manage your verified driver account and active Parqorbit roles.
             </p>
           </div>
 
-          <Button variant="outline" onClick={() => void handleLogout()} disabled={isLoggingOut}>
-            <LogOut className="h-4 w-4" />
-            {isLoggingOut ? 'Signing out…' : 'Sign Out'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm" asChild>
+              <Link to="/bookings">My Bookings &amp; QR Passes</Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleLogout()}
+              disabled={isLoggingOut}
+            >
+              <LogOut className="h-4 w-4" />
+              {isLoggingOut ? 'Signing out…' : 'Sign Out'}
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
@@ -98,7 +108,7 @@ export function CustomerAccountPage() {
                 Driver Profile
               </CardTitle>
               <CardDescription>
-                Your CustomerProfile is linked 1:1 with your verified ParkEase email.
+                Your CustomerProfile is linked 1:1 with your verified Parqorbit email.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -154,7 +164,7 @@ export function CustomerAccountPage() {
                 Roles &amp; Access
               </CardTitle>
               <CardDescription>
-                Single email account supporting multiple ParkEase roles.
+                Single email account supporting multiple Parqorbit roles.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">

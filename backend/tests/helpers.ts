@@ -4,7 +4,7 @@ import path from 'node:path'
 import { AccountStatus, PrismaClient, Role } from '@prisma/client'
 import request, { type Response as SupertestResponse } from 'supertest'
 import type { Express } from 'express'
-import { createApp } from '../src/app.js'
+import { createAppWithServices } from '../src/app.js'
 import { loadEnv, type AppEnv } from '../src/config/env.js'
 import type { RateLimiterOverrides } from '../src/middlewares/rateLimiters.js'
 import type { EmailMessage, EmailProvider } from '../src/modules/email/email.provider.js'
@@ -104,6 +104,14 @@ export function createTestPrisma(): PrismaClient {
 }
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
+  await prisma.bookingStatusHistory.deleteMany()
+  await prisma.paymentObligation.deleteMany()
+  await prisma.paymentRecord.deleteMany()
+  await prisma.parkingSession.deleteMany()
+  await prisma.bookingAccessCredential.deleteMany()
+  await prisma.bookingIdempotencyRecord.deleteMany()
+  await prisma.reservationHold.deleteMany()
+  await prisma.booking.deleteMany()
   await prisma.listingApprovalHistory.deleteMany()
   await prisma.listingAmenity.deleteMany()
   await prisma.parkingOperatingHours.deleteMany()
@@ -149,7 +157,7 @@ export function createTestHarness(options: {
   emailProvider?: EmailProvider
   mediaStorage?: MediaStorageProvider
   geocoder?: GeocodingProvider
-  rateLimits?: RateLimiterOverrides & { searchMax?: number }
+  rateLimits?: RateLimiterOverrides & { searchMax?: number; verifyMax?: number }
 }) {
   const config = createTestConfig(options.configOverrides)
   const provider = options.emailProvider ?? new InMemoryEmailProvider()
@@ -157,16 +165,24 @@ export function createTestHarness(options: {
   const mediaStorage =
     options.mediaStorage ??
     new LocalDiskStorageProvider(path.join(os.tmpdir(), 'parkease-test-uploads'), '/uploads')
-  const app = createApp({
+  const bundle = createAppWithServices({
     config,
     prisma: options.prisma,
     emailService,
     mediaStorage,
     geocoder: options.geocoder ?? new StubGeocodingProvider(),
-    rateLimits: options.rateLimits ?? { ipMax: 200, emailMax: 100, searchMax: 500 },
+    rateLimits: options.rateLimits ?? { ipMax: 200, emailMax: 100, searchMax: 500, verifyMax: 500 },
   })
 
-  return { app, config, provider, mediaStorage }
+  return {
+    app: bundle.app,
+    bookingService: bundle.bookingService,
+    realtimeService: bundle.realtimeService,
+    jwtService: bundle.jwtService,
+    config,
+    provider,
+    mediaStorage,
+  }
 }
 
 export async function authenticateViaOtp(

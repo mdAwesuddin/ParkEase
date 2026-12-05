@@ -6,6 +6,25 @@ export interface RenderedEmail {
   text: string
 }
 
+export interface BookingEmailDetails {
+  bookingReference: string
+  listingTitle: string
+  listingAddress: string
+  vehicleType: string
+  vehiclePlateNumber: string
+  startTimeIso: string
+  endTimeIso: string
+  totalFormatted: string
+  paymentStatus: string
+  bookingStatus: string
+  reason?: string | null
+  finalAmountFormatted?: string | null
+  overtimeMinutes?: number
+  overtimeFormatted?: string | null
+  dueAmountFormatted?: string | null
+  holdExpiresAtIso?: string | null
+}
+
 function roleLabel(role: Role): string {
   switch (role) {
     case 'OWNER':
@@ -27,6 +46,12 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;')
 }
 
+function formatReadableTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toUTCString().replace('GMT', 'UTC')
+}
+
 function wrapLayout(title: string, bodyHtml: string): string {
   return `<!doctype html>
 <html lang="en">
@@ -39,10 +64,10 @@ function wrapLayout(title: string, bodyHtml: string): string {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:32px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
             <tr>
               <td style="background:#0F172A;padding:24px 28px;">
-                <span style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">Park<span style="color:#0D9488;">Ease</span></span>
+                <span style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">Parq<span style="color:#0D9488;">orbit</span></span>
               </td>
             </tr>
             <tr>
@@ -52,7 +77,7 @@ function wrapLayout(title: string, bodyHtml: string): string {
             </tr>
             <tr>
               <td style="padding:18px 28px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;line-height:1.5;">
-                If you did not request this email, you can safely ignore it. Never share verification codes with anyone.
+                Sent by Parqorbit. Access your booking QR pass exclusively inside your signed-in Parqorbit dashboard—QR credentials are never sent via email.
               </td>
             </tr>
           </table>
@@ -63,13 +88,78 @@ function wrapLayout(title: string, bodyHtml: string): string {
 </html>`
 }
 
+function renderBookingSummaryBlock(details: BookingEmailDetails): string {
+  const rows: Array<[string, string]> = [
+    ['Booking Ref', details.bookingReference],
+    ['Location', `${details.listingTitle} — ${details.listingAddress}`],
+    ['Vehicle', `${details.vehicleType} (${details.vehiclePlateNumber})`],
+    ['Start', formatReadableTime(details.startTimeIso)],
+    ['End', formatReadableTime(details.endTimeIso)],
+    ['Booking Status', details.bookingStatus],
+    ['Payment Status', details.paymentStatus],
+    ['Estimated Total', details.totalFormatted],
+  ]
+
+  if (details.finalAmountFormatted) {
+    rows.push(['Final Amount', details.finalAmountFormatted])
+  }
+  if (details.overtimeMinutes && details.overtimeMinutes > 0 && details.overtimeFormatted) {
+    rows.push(['Overtime', `${details.overtimeMinutes} mins (${details.overtimeFormatted})`])
+  }
+  if (details.dueAmountFormatted) {
+    rows.push(['Amount Due', details.dueAmountFormatted])
+  }
+  if (details.holdExpiresAtIso) {
+    rows.push(['Hold Expires At', formatReadableTime(details.holdExpiresAtIso)])
+  }
+  if (details.reason) {
+    rows.push(['Note / Reason', details.reason])
+  }
+
+  const trs = rows
+    .map(
+      ([label, val]) => `
+        <tr>
+          <td style="padding:7px 0;font-size:12px;font-weight:700;color:#64748B;width:135px;vertical-align:top;">${escapeHtml(label)}</td>
+          <td style="padding:7px 0;font-size:13px;font-weight:600;color:#0F172A;vertical-align:top;">${escapeHtml(val)}</td>
+        </tr>`,
+    )
+    .join('')
+
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;padding:16px 18px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;">
+    ${trs}
+  </table>`
+}
+
+function renderBookingSummaryText(details: BookingEmailDetails): string {
+  const lines = [
+    `Booking Reference: ${details.bookingReference}`,
+    `Location: ${details.listingTitle} (${details.listingAddress})`,
+    `Vehicle: ${details.vehicleType} (${details.vehiclePlateNumber})`,
+    `Window: ${formatReadableTime(details.startTimeIso)} to ${formatReadableTime(details.endTimeIso)}`,
+    `Booking Status: ${details.bookingStatus}`,
+    `Payment Status: ${details.paymentStatus}`,
+    `Estimated Total: ${details.totalFormatted}`,
+  ]
+  if (details.finalAmountFormatted) lines.push(`Final Amount: ${details.finalAmountFormatted}`)
+  if (details.overtimeMinutes && details.overtimeMinutes > 0 && details.overtimeFormatted) {
+    lines.push(`Overtime: ${details.overtimeMinutes} mins (${details.overtimeFormatted})`)
+  }
+  if (details.dueAmountFormatted) lines.push(`Amount Due: ${details.dueAmountFormatted}`)
+  if (details.holdExpiresAtIso) {
+    lines.push(`Hold Expires At: ${formatReadableTime(details.holdExpiresAtIso)}`)
+  }
+  if (details.reason) lines.push(`Note / Reason: ${details.reason}`)
+  return lines.join('\n')
+}
+
 export function renderOtpEmail(params: {
   otp: string
   intendedRole: Role
   expiryMinutes: number
 }): RenderedEmail {
   const portalName = roleLabel(params.intendedRole)
-  const subject = `Your ParkEase ${portalName} verification code`
+  const subject = `Your Parqorbit ${portalName} verification code`
 
   const bodyHtml = `
     <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0D9488;">
@@ -79,7 +169,7 @@ export function renderOtpEmail(params: {
       Verify your email address
     </h1>
     <p style="margin:0 0 22px 0;font-size:14px;color:#475569;line-height:1.6;">
-      Enter the 6-digit single-use verification code below to complete your ParkEase sign-in. This code expires in <strong>${params.expiryMinutes} minutes</strong>.
+      Enter the 6-digit single-use verification code below to complete your Parqorbit sign-in. This code expires in <strong>${params.expiryMinutes} minutes</strong>.
     </p>
     <div style="margin:0 0 22px 0;padding:18px;background:#F0FDFA;border:1px solid #99F6E4;border-radius:12px;text-align:center;">
       <span style="font-size:32px;font-weight:800;letter-spacing:0.28em;color:#0F172A;font-variant-numeric:tabular-nums;">
@@ -92,7 +182,7 @@ export function renderOtpEmail(params: {
   `
 
   const text = [
-    `ParkEase ${portalName} Sign-In`,
+    `Parqorbit ${portalName} Sign-In`,
     '',
     `Your 6-digit verification code is: ${params.otp}`,
     '',
@@ -111,7 +201,7 @@ export function renderAccountNotificationEmail(params: {
   title: string
   message: string
 }): RenderedEmail {
-  const subject = `ParkEase — ${params.title}`
+  const subject = `Parqorbit — ${params.title}`
   const bodyHtml = `
     <h1 style="margin:0 0 12px 0;font-size:20px;font-weight:800;color:#0F172A;">
       ${escapeHtml(params.title)}
@@ -133,7 +223,7 @@ export function renderOwnerVerificationUpdateEmail(params: {
   status: OwnerVerificationStatus
 }): RenderedEmail {
   const label = params.businessName ? ` for ${params.businessName}` : ''
-  const subject = `ParkEase Owner Verification Update: ${params.status}`
+  const subject = `Parqorbit Owner Verification Update: ${params.status}`
   const bodyHtml = `
     <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0D9488;">
       Owner Verification
@@ -142,13 +232,153 @@ export function renderOwnerVerificationUpdateEmail(params: {
       Status updated to ${escapeHtml(params.status)}
     </h1>
     <p style="margin:0;font-size:14px;color:#475569;line-height:1.6;">
-      Your ParkEase owner profile${escapeHtml(label)} verification status is now <strong>${escapeHtml(params.status)}</strong>. Sign in to the Owner Portal to review next steps.
+      Your Parqorbit owner profile${escapeHtml(label)} verification status is now <strong>${escapeHtml(params.status)}</strong>. Sign in to the Owner Portal to review next steps.
     </p>
   `
 
   return {
     subject,
     html: wrapLayout(subject, bodyHtml),
-    text: `ParkEase Owner Verification Update\n\nYour owner profile${label} verification status is now ${params.status}.`,
+    text: `Parqorbit Owner Verification Update\n\nYour owner profile${label} verification status is now ${params.status}.`,
+  }
+}
+
+export type BookingEmailEventType =
+  | 'CUSTOMER_BOOKING_CONFIRMED'
+  | 'CUSTOMER_BOOKING_HOLD_CREATED'
+  | 'CUSTOMER_BOOKING_CANCELLED'
+  | 'CUSTOMER_HOLD_EXPIRED'
+  | 'CUSTOMER_UPCOMING_REMINDER'
+  | 'CUSTOMER_CHECKED_IN'
+  | 'CUSTOMER_CHECKED_OUT'
+  | 'CUSTOMER_PAYMENT_DUE'
+  | 'OWNER_NEW_BOOKING'
+  | 'OWNER_BOOKING_CANCELLED'
+  | 'OWNER_CUSTOMER_CHECKED_IN'
+  | 'OWNER_CUSTOMER_CHECKED_OUT'
+  | 'OWNER_PAYMENT_OBLIGATION'
+
+const EVENT_COPY: Record<
+  BookingEmailEventType,
+  { eyebrow: string; heading: string; intro: string; subjectPrefix: string }
+> = {
+  CUSTOMER_BOOKING_CONFIRMED: {
+    eyebrow: 'Reservation Confirmed',
+    heading: 'Your parking reservation is confirmed',
+    intro:
+      'Your parking bay is reserved. Open your Parqorbit dashboard when arriving to display your single-use entry QR pass.',
+    subjectPrefix: 'Parqorbit Booking Confirmed',
+  },
+  CUSTOMER_BOOKING_HOLD_CREATED: {
+    eyebrow: 'Reservation Hold Active',
+    heading: 'Your temporary parking hold is created',
+    intro:
+      'Your space is temporarily held pending upfront payment confirmation. The hold will expire automatically if payment is not confirmed in time.',
+    subjectPrefix: 'Parqorbit Reservation Hold Created',
+  },
+  CUSTOMER_BOOKING_CANCELLED: {
+    eyebrow: 'Reservation Cancelled',
+    heading: 'Your parking booking has been cancelled',
+    intro: 'Your reservation has been cancelled and the reserved capacity has been released.',
+    subjectPrefix: 'Parqorbit Booking Cancelled',
+  },
+  CUSTOMER_HOLD_EXPIRED: {
+    eyebrow: 'Reservation Hold Expired',
+    heading: 'Your pending parking hold has expired',
+    intro:
+      'Because upfront payment was not confirmed before the hold deadline, this reservation expired and capacity was released.',
+    subjectPrefix: 'Parqorbit Reservation Hold Expired',
+  },
+  CUSTOMER_UPCOMING_REMINDER: {
+    eyebrow: 'Upcoming Parking Reminder',
+    heading: 'Your parking session starts soon',
+    intro:
+      'Reminder for your upcoming Parqorbit reservation. Open your dashboard to access your entry QR code.',
+    subjectPrefix: 'Parqorbit Upcoming Booking Reminder',
+  },
+  CUSTOMER_CHECKED_IN: {
+    eyebrow: 'Check-In Confirmed',
+    heading: 'You are checked in to your parking space',
+    intro: 'Your active parking session has started and your entry timestamp has been recorded.',
+    subjectPrefix: 'Parqorbit Check-In Confirmed',
+  },
+  CUSTOMER_CHECKED_OUT: {
+    eyebrow: 'Check-Out Complete',
+    heading: 'Your parking session is completed',
+    intro:
+      'Thank you for parking with Parqorbit. Review your final session duration and charges below.',
+    subjectPrefix: 'Parqorbit Check-Out Receipt',
+  },
+  CUSTOMER_PAYMENT_DUE: {
+    eyebrow: 'Payment Obligation',
+    heading: 'Payment due for your parking session',
+    intro:
+      'A payment obligation has been recorded for your reservation under the facility payment policy.',
+    subjectPrefix: 'Parqorbit Payment Due Notice',
+  },
+  OWNER_NEW_BOOKING: {
+    eyebrow: 'Owner Operations',
+    heading: 'New parking reservation received',
+    intro: 'A driver has reserved space at your parking facility. Review details in your Owner Portal.',
+    subjectPrefix: 'Parqorbit New Booking',
+  },
+  OWNER_BOOKING_CANCELLED: {
+    eyebrow: 'Owner Operations',
+    heading: 'A parking reservation was cancelled',
+    intro: 'A reservation at your facility was cancelled and the vehicle capacity has been released.',
+    subjectPrefix: 'Parqorbit Booking Cancelled',
+  },
+  OWNER_CUSTOMER_CHECKED_IN: {
+    eyebrow: 'Owner Operations',
+    heading: 'Customer check-in recorded',
+    intro: 'An active parking session is now underway at your facility.',
+    subjectPrefix: 'Parqorbit Check-In Recorded',
+  },
+  OWNER_CUSTOMER_CHECKED_OUT: {
+    eyebrow: 'Owner Operations',
+    heading: 'Customer check-out completed',
+    intro: 'The parking session has been completed with server-calculated final charges.',
+    subjectPrefix: 'Parqorbit Check-Out Completed',
+  },
+  OWNER_PAYMENT_OBLIGATION: {
+    eyebrow: 'Owner Operations',
+    heading: 'Payment obligation recorded for booking',
+    intro: 'Review the recorded payment obligation for this completed parking session in your Owner Portal.',
+    subjectPrefix: 'Parqorbit Payment Obligation Recorded',
+  },
+}
+
+export function renderBookingNotificationEmail(
+  eventType: BookingEmailEventType,
+  details: BookingEmailDetails,
+): RenderedEmail {
+  const copy = EVENT_COPY[eventType]
+  const subject = `${copy.subjectPrefix} (${details.bookingReference})`
+
+  const bodyHtml = `
+    <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0D9488;">
+      ${escapeHtml(copy.eyebrow)}
+    </p>
+    <h1 style="margin:0 0 12px 0;font-size:20px;font-weight:800;color:#0F172A;line-height:1.25;">
+      ${escapeHtml(copy.heading)}
+    </h1>
+    <p style="margin:0 0 12px 0;font-size:14px;color:#475569;line-height:1.6;">
+      ${escapeHtml(copy.intro)}
+    </p>
+    ${renderBookingSummaryBlock(details)}
+  `
+
+  const text = [
+    `Parqorbit — ${copy.heading}`,
+    '',
+    copy.intro,
+    '',
+    renderBookingSummaryText(details),
+  ].join('\n')
+
+  return {
+    subject,
+    html: wrapLayout(subject, bodyHtml),
+    text,
   }
 }

@@ -126,14 +126,25 @@ export function extractApiError(error: unknown): {
   }
   return {
     code: 'NETWORK_ERROR',
-    message: 'Unable to reach the ParkEase server. Please verify the backend is running.',
+    message: 'Unable to reach the Parqorbit server. Please verify the backend is running.',
   }
 }
 
 export const authApi = createApi({
   reducerPath: 'authApi',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['AuthMe', 'OwnerProfile', 'OwnerListings', 'AdminListings', 'PublicListings', 'Amenities'],
+  tagTypes: [
+    'AuthMe',
+    'OwnerProfile',
+    'OwnerListings',
+    'AdminListings',
+    'PublicListings',
+    'Amenities',
+    'CustomerBookings',
+    'OwnerBookings',
+    'OwnerSessions',
+    'AdminBookings',
+  ],
   endpoints: (builder) => ({
     requestPublicOtp: builder.mutation<
       RequestOtpResponse,

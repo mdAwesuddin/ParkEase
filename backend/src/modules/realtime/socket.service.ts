@@ -1,0 +1,201 @@
+import type { Server as HttpServer } from 'node:http'
+import { Role, type PrismaClient } from '@prisma/client'
+import { Server as SocketIOServer, type Socket } from 'socket.io'
+import type { AppEnv } from '../../config/env.js'
+import { logger } from '../../utils/logger.js'
+import type { JwtService } from '../sessions/jwt.service.js'
+
+export type BookingRealtimeEventName =
+  | 'booking.created'
+  | 'booking.confirmed'
+  | 'booking.cancelled'
+  | 'booking.expired'
+  | 'booking.checked_in'
+  | 'booking.checked_out'
+  | 'parking_session.updated'
+
+export interface BookingRealtimePayload {
+  bookingId: string
+  bookingReference: string
+  listingId: string
+  status: string
+  paymentStatus: string
+  occurredAt: string
+}
+
+interface AuthenticatedSocketData {
+  userId: string
+  roles: Role[]
+}
+
+/**
+ * Authenticated Socket.IO real-time notification service.
+ * Events carry non-PII booking identifiers/statuses so clients refresh authoritative state via RTK Query.
+ * The backend continues operating seamlessly even if Socket.IO is not attached.
+ */
+export class RealtimeService {
+  private io: SocketIOServer | null = null
+  private readonly prisma: PrismaClient
+  private readonly jwtService: JwtService
+  private readonly config: AppEnv
+
+  constructor(deps: { prisma: PrismaClient; jwtService: JwtService; config: AppEnv }) {
+    this.prisma = deps.prisma
+    this.jwtService = deps.jwtService
+    this.config = deps.config
+  }
+
+  attach(httpServer: HttpServer): SocketIOServer {
+    const allowedOrigins = this.config.CORS_ORIGIN.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+
+    const io = new SocketIOServer(httpServer, {
+      cors: {
+        origin: allowedOrigins,
+        credentials: true,
+      },
+      path: '/socket.io',
+    })
+
+    // Authenticate every socket connection via Bearer JWT
+    io.use((socket, next) => {
+      try {
+        const authToken =
+          (typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token : null) ??
+          (typeof socket.handshake.headers.authorization === 'string' &&
+          socket.handshake.headers.authorization.startsWith('Bearer ')
+            ? socket.handshake.headers.authorization.slice('Bearer '.length).trim()
+            : null)
+
+        if (!authToken) {
+          next(new Error('UNAUTHORIZED'))
+          return
+        }
+
+        const verified = this.jwtService.verifyAccessToken(authToken)
+        const data: AuthenticatedSocketData = {
+          userId: verified.sub,
+          roles: verified.roles,
+        }
+        socket.data.auth = data
+        next()
+      } catch {
+        next(new Error('UNAUTHORIZED'))
+      }
+    })
+
+    io.on('connection', (socket: Socket) => {
+      const auth = socket.data.auth as AuthenticatedSocketData | undefined
+      if (!auth) {
+        socket.disconnect(true)
+        return
+      }
+
+      // Automatically join the user's private notification room
+      void socket.join(`user:${auth.userId}`)
+      if (auth.roles.includes(Role.ADMIN)) {
+        void socket.join('admin:bookings')
+      }
+
+      // Authorized subscription to listing-scoped booking updates (only listing owner or ADMIN)
+      socket.on(
+        'subscribe:listing',
+        async (listingId: unknown, ack?: (res: { ok: boolean; error?: string }) => void) => {
+          if (typeof listingId !== 'string' || !listingId.trim()) {
+            ack?.({ ok: false, error: 'INVALID_LISTING_ID' })
+            return
+          }
+          try {
+            if (auth.roles.includes(Role.ADMIN)) {
+              await socket.join(`listing:${listingId}`)
+              ack?.({ ok: true })
+              return
+            }
+
+            const listing = await this.prisma.parkingListing.findFirst({
+              where: { id: listingId, ownerId: auth.userId },
+              select: { id: true },
+            })
+            if (!listing) {
+              ack?.({ ok: false, error: 'FORBIDDEN' })
+              return
+            }
+
+            await socket.join(`listing:${listingId}`)
+            ack?.({ ok: true })
+          } catch {
+            ack?.({ ok: false, error: 'INTERNAL_ERROR' })
+          }
+        },
+      )
+
+      // Authorized subscription to a specific booking room (customer, listing owner, or ADMIN only)
+      socket.on(
+        'subscribe:booking',
+        async (bookingId: unknown, ack?: (res: { ok: boolean; error?: string }) => void) => {
+          if (typeof bookingId !== 'string' || !bookingId.trim()) {
+            ack?.({ ok: false, error: 'INVALID_BOOKING_ID' })
+            return
+          }
+          try {
+            const booking = await this.prisma.booking.findUnique({
+              where: { id: bookingId },
+              select: {
+                id: true,
+                customerId: true,
+                listing: { select: { ownerId: true } },
+              },
+            })
+            if (!booking) {
+              ack?.({ ok: false, error: 'NOT_FOUND' })
+              return
+            }
+
+            const isAuthorized =
+              auth.roles.includes(Role.ADMIN) ||
+              booking.customerId === auth.userId ||
+              booking.listing.ownerId === auth.userId
+
+            if (!isAuthorized) {
+              ack?.({ ok: false, error: 'FORBIDDEN' })
+              return
+            }
+
+            await socket.join(`booking:${booking.id}`)
+            ack?.({ ok: true })
+          } catch {
+            ack?.({ ok: false, error: 'INTERNAL_ERROR' })
+          }
+        },
+      )
+    })
+
+    this.io = io
+    logger.info('Parqorbit Socket.IO realtime server attached')
+    return io
+  }
+
+  emitBookingEvent(params: {
+    event: BookingRealtimeEventName
+    customerId: string
+    ownerId: string
+    payload: BookingRealtimePayload
+  }): void {
+    if (!this.io) return
+
+    this.io
+      .to(`user:${params.customerId}`)
+      .to(`user:${params.ownerId}`)
+      .to(`listing:${params.payload.listingId}`)
+      .to(`booking:${params.payload.bookingId}`)
+      .to('admin:bookings')
+      .emit(params.event, params.payload)
+  }
+
+  async close(): Promise<void> {
+    if (!this.io) return
+    await this.io.close()
+    this.io = null
+  }
+}

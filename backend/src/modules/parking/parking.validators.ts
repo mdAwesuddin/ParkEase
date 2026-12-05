@@ -1,6 +1,7 @@
 import {
   ListingStatus,
   ParkingCategory,
+  PaymentPolicy,
   VehicleType,
   type Prisma,
 } from '@prisma/client'
@@ -60,7 +61,7 @@ export const pricingInputSchema = z
       .trim()
       .length(3)
       .transform((s) => s.toUpperCase())
-      .default('USD'),
+      .default('INR'),
   })
   .strict()
 
@@ -195,7 +196,13 @@ export const createListingSchema = z
       .trim()
       .length(3)
       .transform((s) => s.toUpperCase())
-      .default('USD'),
+      .default('INR'),
+    paymentPolicy: z.nativeEnum(PaymentPolicy).default(PaymentPolicy.AFTER_PARKING),
+    acceptingBookings: z.boolean().default(true),
+    bufferMinutes: z.number().int().min(0).max(120).default(15),
+    gracePeriodMinutes: z.number().int().min(0).max(120).default(15),
+    overtimeMultiplier: z.number().min(1).max(5).default(1.5),
+    freeCancellationMinutes: z.number().int().min(0).max(1440 * 7).default(60),
     capacities: z.array(capacityInputSchema).max(6).optional().default([]),
     pricing: z.array(pricingInputSchema).max(7).optional().default([]),
     amenityCodes: z.array(z.string().trim().min(1).max(64)).max(30).optional().default([]),
@@ -231,6 +238,12 @@ export const updateListingSchema = z
       .length(3)
       .transform((s) => s.toUpperCase())
       .optional(),
+    paymentPolicy: z.nativeEnum(PaymentPolicy).optional(),
+    acceptingBookings: z.boolean().optional(),
+    bufferMinutes: z.number().int().min(0).max(120).optional(),
+    gracePeriodMinutes: z.number().int().min(0).max(120).optional(),
+    overtimeMultiplier: z.number().min(1).max(5).optional(),
+    freeCancellationMinutes: z.number().int().min(0).max(1440 * 7).optional(),
     capacities: z.array(capacityInputSchema).max(6).optional(),
     pricing: z.array(pricingInputSchema).max(7).optional(),
     amenityCodes: z.array(z.string().trim().min(1).max(64)).max(30).optional(),
@@ -403,6 +416,12 @@ export function serializeOwnerOrAdminListing(
     contactEmail: record.contactEmail,
     rules: record.rules,
     currency: record.currency,
+    paymentPolicy: record.paymentPolicy,
+    acceptingBookings: record.acceptingBookings,
+    bufferMinutes: record.bufferMinutes,
+    gracePeriodMinutes: record.gracePeriodMinutes,
+    overtimeMultiplier: Number(record.overtimeMultiplier),
+    freeCancellationMinutes: record.freeCancellationMinutes,
     status: record.status,
     rejectionReason: record.rejectionReason,
     submittedAt: record.submittedAt?.toISOString() ?? null,
@@ -513,6 +532,12 @@ export function serializePublicListing(
     entranceInstructions: record.entranceInstructions,
     rules: record.rules,
     currency: record.currency,
+    paymentPolicy: record.paymentPolicy,
+    acceptingBookings: record.acceptingBookings,
+    bufferMinutes: record.bufferMinutes,
+    gracePeriodMinutes: record.gracePeriodMinutes,
+    overtimeMultiplier: Number(record.overtimeMultiplier),
+    freeCancellationMinutes: record.freeCancellationMinutes,
     publishedAt: record.publishedAt?.toISOString() ?? null,
     distanceMeters:
       options.distanceMeters !== undefined && options.distanceMeters !== null
@@ -523,7 +548,7 @@ export function serializePublicListing(
     startingHourlyRate,
     primaryImageUrl: primaryImage?.publicUrl ?? null,
     operator: {
-      businessName: record.owner.ownerProfile?.businessName ?? 'Verified ParkEase Operator',
+      businessName: record.owner.ownerProfile?.businessName ?? 'Verified Parqorbit Operator',
       verifiedOwner: record.owner.ownerProfile?.ownerVerificationStatus === 'APPROVED',
     },
     capacities: record.capacities.map((c) => ({

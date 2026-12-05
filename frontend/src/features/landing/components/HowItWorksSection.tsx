@@ -15,7 +15,7 @@ export function HowItWorksSection() {
       <div className="container space-y-12">
         <Reveal className="max-w-2xl space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">
-            How ParkEase Works
+            How Parqorbit Works
           </p>
           <h2 className="font-heading text-3xl sm:text-4xl font-extrabold text-brand-navy">
             Three straightforward steps from search to arrival

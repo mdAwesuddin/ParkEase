@@ -28,7 +28,7 @@ export function AdminPortalPage() {
     <div className="min-h-screen bg-surface-soft">
       <header className="border-b border-slate-200 bg-white">
         <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/" aria-label="ParkEase Home">
+          <Link to="/" aria-label="Parqorbit Home">
             <BrandLogo />
           </Link>
           <div className="flex items-center gap-3">
@@ -51,7 +51,7 @@ export function AdminPortalPage() {
           <div className="space-y-1.5">
             <Badge variant="teal">Protected Admin Console</Badge>
             <h1 className="font-heading text-3xl font-extrabold text-brand-navy">
-              ParkEase Administration Portal
+              Parqorbit Administration Portal
             </h1>
             <p className="text-sm text-slate-600">
               Live database <code>ADMIN</code> role verified. Review submitted parking listings and
@@ -59,19 +59,24 @@ export function AdminPortalPage() {
             </p>
           </div>
 
-          <Button asChild>
-            <Link to="/admin/listings">
-              <Building2 className="h-4 w-4" />
-              Moderate Parking Listings
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button variant="outline" asChild>
+              <Link to="/admin/bookings">Manage Bookings</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/admin/listings">
+                <Building2 className="h-4 w-4" />
+                Moderate Parking Listings
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-brand-teal" />
-              Platform Moderation Overview
+              Platform Moderation &amp; Operations Overview
             </CardTitle>
             <CardDescription>Authenticated administrator: {user?.email}</CardDescription>
           </CardHeader>
@@ -91,7 +96,7 @@ export function AdminPortalPage() {
                   <CheckCircle2 className="h-4 w-4 text-brand-teal" />
                   Backend live DB role check passed ({data.roles.join(', ')})
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       Registered Users
@@ -118,10 +123,26 @@ export function AdminPortalPage() {
                   </div>
                   <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Approved Live Listings
+                      Approved Listings
                     </p>
                     <p className="mt-1 font-heading text-2xl font-extrabold text-brand-teal tabular-nums">
                       {data.summary.approvedListings ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Total Bookings
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-navy tabular-nums">
+                      {data.summary.totalBookings ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Active Sessions
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-teal tabular-nums">
+                      {data.summary.activeSessions ?? 0}
                     </p>
                   </div>
                 </div>

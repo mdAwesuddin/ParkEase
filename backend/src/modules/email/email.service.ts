@@ -4,12 +4,16 @@ import { logger } from '../../utils/logger.js'
 import type { EmailProvider } from './email.provider.js'
 import {
   renderAccountNotificationEmail,
+  renderBookingNotificationEmail,
   renderOtpEmail,
   renderOwnerVerificationUpdateEmail,
+  type BookingEmailDetails,
+  type BookingEmailEventType,
 } from './email.templates.js'
 
 export class EmailService {
   private readonly provider: EmailProvider
+  private readonly recentNotificationKeys = new Map<string, number>()
 
   constructor(provider: EmailProvider) {
     this.provider = provider
@@ -84,5 +88,57 @@ export class EmailService {
       html: rendered.html,
       text: rendered.text,
     })
+  }
+
+  /**
+   * Dispatches booking/session notification emails safely without throwing into
+   * committed booking transactions, and deduplicates identical dispatches within 60s.
+   */
+  async sendBookingNotificationSafe(params: {
+    to: string
+    eventType: BookingEmailEventType
+    details: BookingEmailDetails
+    dedupeKey?: string
+  }): Promise<boolean> {
+    const now = Date.now()
+    const key =
+      params.dedupeKey ?? `${params.eventType}:${params.details.bookingReference}:${params.to.toLowerCase()}`
+    const prevSent = this.recentNotificationKeys.get(key)
+    if (prevSent && now - prevSent < 60_000) {
+      return false
+    }
+
+    if (this.recentNotificationKeys.size > 500) {
+      for (const [k, ts] of this.recentNotificationKeys.entries()) {
+        if (now - ts >= 60_000) {
+          this.recentNotificationKeys.delete(k)
+        }
+      }
+    }
+
+    const rendered = renderBookingNotificationEmail(params.eventType, params.details)
+
+    try {
+      const result = await this.provider.sendMail({
+        to: params.to,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      })
+      this.recentNotificationKeys.set(key, now)
+      logger.info('Booking notification email dispatched', {
+        messageId: result.messageId,
+        eventType: params.eventType,
+        bookingReference: params.details.bookingReference,
+      })
+      return true
+    } catch (error) {
+      logger.error('Non-fatal booking notification email failure', {
+        eventType: params.eventType,
+        bookingReference: params.details.bookingReference,
+        errorMessage: error instanceof Error ? error.message : 'Unknown SMTP error',
+      })
+      return false
+    }
   }
 }

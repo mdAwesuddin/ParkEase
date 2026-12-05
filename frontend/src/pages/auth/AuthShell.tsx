@@ -190,7 +190,7 @@ export function AuthShell({
         <div className="absolute inset-0 bg-gradient-to-t from-brand-navy via-brand-navy/75 to-brand-navy/50" />
 
         <div className="relative z-10 flex items-center justify-between">
-          <Link to="/" aria-label="Back to ParkEase landing page">
+          <Link to="/" aria-label="Back to Parqorbit landing page">
             <BrandLogo variant="light" />
           </Link>
           <Badge variant="dark">{portalTag}</Badge>
@@ -212,7 +212,7 @@ export function AuthShell({
         </div>
 
         <p className="relative z-10 text-xs text-slate-400">
-          ParkEase Marketplace &middot; Passwordless Email OTP Authentication
+          Parqorbit Marketplace &middot; Passwordless Email OTP Authentication
         </p>
       </div>
 

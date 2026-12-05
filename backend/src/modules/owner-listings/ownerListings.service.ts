@@ -118,6 +118,12 @@ export class OwnerListingsService {
           contactEmail: input.contactEmail ?? null,
           rules: input.rules ?? null,
           currency: input.currency,
+          paymentPolicy: input.paymentPolicy,
+          acceptingBookings: input.acceptingBookings,
+          bufferMinutes: input.bufferMinutes,
+          gracePeriodMinutes: input.gracePeriodMinutes,
+          overtimeMultiplier: input.overtimeMultiplier,
+          freeCancellationMinutes: input.freeCancellationMinutes,
           status: ListingStatus.DRAFT,
           capacities: {
             create: input.capacities.map((c) => ({
@@ -313,6 +319,20 @@ export class OwnerListingsService {
           ...(input.contactEmail !== undefined ? { contactEmail: input.contactEmail } : {}),
           ...(input.rules !== undefined ? { rules: input.rules } : {}),
           ...(input.currency !== undefined ? { currency: input.currency } : {}),
+          ...(input.paymentPolicy !== undefined ? { paymentPolicy: input.paymentPolicy } : {}),
+          ...(input.acceptingBookings !== undefined
+            ? { acceptingBookings: input.acceptingBookings }
+            : {}),
+          ...(input.bufferMinutes !== undefined ? { bufferMinutes: input.bufferMinutes } : {}),
+          ...(input.gracePeriodMinutes !== undefined
+            ? { gracePeriodMinutes: input.gracePeriodMinutes }
+            : {}),
+          ...(input.overtimeMultiplier !== undefined
+            ? { overtimeMultiplier: input.overtimeMultiplier }
+            : {}),
+          ...(input.freeCancellationMinutes !== undefined
+            ? { freeCancellationMinutes: input.freeCancellationMinutes }
+            : {}),
           status: nextStatus,
           ...(shouldTransitionToReview ? { submittedAt: new Date() } : {}),
         },

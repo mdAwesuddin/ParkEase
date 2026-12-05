@@ -75,7 +75,7 @@ export function Navbar() {
           to="/"
           onClick={() => handleAnchorClick('/#home')}
           className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal rounded-xl"
-          aria-label="ParkEase Home"
+          aria-label="Parqorbit Home"
         >
           <BrandLogo className="transition-transform duration-200 group-hover:scale-[1.02]" />
         </Link>
@@ -113,32 +113,58 @@ export function Navbar() {
           {user && (hasCustomer || hasOwner) ? (
             <>
               {hasCustomer && (
-                <Button
-                  variant={activeRole === 'CUSTOMER' ? 'outline' : 'ghost'}
-                  size="sm"
-                  className="h-9 px-3.5 text-xs font-semibold"
-                  onClick={() => {
-                    dispatch(setActiveRole('CUSTOMER'))
-                    navigate('/account')
-                  }}
-                >
-                  <User className="h-3.5 w-3.5 text-brand-teal" />
-                  Driver Account
-                </Button>
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 px-3 text-xs font-semibold"
+                    onClick={() => {
+                      dispatch(setActiveRole('CUSTOMER'))
+                      navigate('/bookings')
+                    }}
+                  >
+                    My Bookings
+                  </Button>
+                  <Button
+                    variant={activeRole === 'CUSTOMER' ? 'outline' : 'ghost'}
+                    size="sm"
+                    className="h-9 px-3.5 text-xs font-semibold"
+                    onClick={() => {
+                      dispatch(setActiveRole('CUSTOMER'))
+                      navigate('/account')
+                    }}
+                  >
+                    <User className="h-3.5 w-3.5 text-brand-teal" />
+                    Driver Account
+                  </Button>
+                </>
               )}
               {hasOwner && (
-                <Button
-                  variant={activeRole === 'OWNER' ? 'navy' : 'outline'}
-                  size="sm"
-                  className="h-9 px-3.5 text-xs font-semibold"
-                  onClick={() => {
-                    dispatch(setActiveRole('OWNER'))
-                    navigate('/owner/listings')
-                  }}
-                >
-                  <Building2 className="h-3.5 w-3.5 text-brand-teal" />
-                  My Listings
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 px-3 text-xs font-semibold"
+                    onClick={() => {
+                      dispatch(setActiveRole('OWNER'))
+                      navigate('/owner/bookings')
+                    }}
+                  >
+                    Gate &amp; Bookings
+                  </Button>
+                  <Button
+                    variant={activeRole === 'OWNER' ? 'navy' : 'outline'}
+                    size="sm"
+                    className="h-9 px-3.5 text-xs font-semibold"
+                    onClick={() => {
+                      dispatch(setActiveRole('OWNER'))
+                      navigate('/owner/listings')
+                    }}
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-brand-teal" />
+                    My Listings
+                  </Button>
+                </>
               )}
               <Button
                 variant="ghost"

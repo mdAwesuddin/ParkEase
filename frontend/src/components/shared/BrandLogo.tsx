@@ -37,7 +37,7 @@ export function BrandLogo({ variant = 'dark', className }: BrandLogoProps) {
             isLight ? 'text-white' : 'text-brand-navy',
           )}
         >
-          Park<span className="text-brand-teal">Ease</span>
+          Parq<span className="text-brand-teal">orbit</span>
         </span>
       </span>
     </span>

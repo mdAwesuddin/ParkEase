@@ -23,7 +23,7 @@ export function FaqSection() {
             Frequently Asked Questions
           </p>
           <h2 className="font-heading text-3xl sm:text-4xl font-extrabold text-brand-navy">
-            Clear answers about ParkEase
+            Clear answers about Parqorbit
           </h2>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">
             Learn how Phase 1 preview data works, how browser geolocation is handled, and how

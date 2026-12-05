@@ -102,6 +102,12 @@ export interface OwnerListingDto {
   contactEmail: string | null
   rules: string | null
   currency: string
+  paymentPolicy: 'UPFRONT' | 'AFTER_PARKING' | 'BOTH'
+  acceptingBookings: boolean
+  bufferMinutes: number
+  gracePeriodMinutes: number
+  overtimeMultiplier: number
+  freeCancellationMinutes: number
   status: ListingStatus
   rejectionReason: string | null
   submittedAt: string | null
@@ -146,6 +152,12 @@ export interface PublicListingDto {
   entranceInstructions: string | null
   rules: string | null
   currency: string
+  paymentPolicy: 'UPFRONT' | 'AFTER_PARKING' | 'BOTH'
+  acceptingBookings: boolean
+  bufferMinutes: number
+  gracePeriodMinutes: number
+  overtimeMultiplier: number
+  freeCancellationMinutes: number
   publishedAt: string | null
   distanceMeters: number | null
   capacityNotice: 'OWNER_CONFIGURED_CAPACITY'
@@ -196,6 +208,12 @@ export interface CreateOrUpdateListingPayload {
   contactEmail?: string | null
   rules?: string | null
   currency: string
+  paymentPolicy?: 'UPFRONT' | 'AFTER_PARKING' | 'BOTH'
+  acceptingBookings?: boolean
+  bufferMinutes?: number
+  gracePeriodMinutes?: number
+  overtimeMultiplier?: number
+  freeCancellationMinutes?: number
   capacities: Array<{
     vehicleType: ListingVehicleType
     totalCapacity: number

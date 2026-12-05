@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from 'express'
-import type { ZodSchema } from 'zod'
+import type { ZodType, ZodTypeDef } from 'zod'
 import { AppError } from '../utils/AppError.js'
 
-export function validateBody<T>(schema: ZodSchema<T>) {
+export function validateBody<T>(schema: ZodType<T, ZodTypeDef, unknown>) {
   return function validateMiddleware(req: Request, _res: Response, next: NextFunction): void {
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -21,7 +21,7 @@ export function validateBody<T>(schema: ZodSchema<T>) {
   }
 }
 
-export function validateQuery<T>(schema: ZodSchema<T>) {
+export function validateQuery<T>(schema: ZodType<T, ZodTypeDef, unknown>) {
   return function validateQueryMiddleware(req: Request, res: Response, next: NextFunction): void {
     const parsed = schema.safeParse(req.query)
     if (!parsed.success) {

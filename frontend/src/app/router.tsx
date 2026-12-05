@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { SessionBootstrap } from '@/features/auth/SessionBootstrap'
+import { BookingRealtimeBridge } from '@/features/bookings/BookingRealtimeBridge'
 import { LandingPage } from '@/pages/LandingPage'
 
 const UserLoginPage = lazy(() =>
@@ -58,15 +59,46 @@ const AdminListingDetailPage = lazy(() =>
     default: m.AdminListingDetailPage,
   })),
 )
+const CustomerBookingsPage = lazy(() =>
+  import('@/pages/bookings/CustomerBookingsPage').then((m) => ({
+    default: m.CustomerBookingsPage,
+  })),
+)
+const CustomerBookingDetailPage = lazy(() =>
+  import('@/pages/bookings/CustomerBookingDetailPage').then((m) => ({
+    default: m.CustomerBookingDetailPage,
+  })),
+)
+const OwnerBookingsPage = lazy(() =>
+  import('@/pages/owner/OwnerBookingsPage').then((m) => ({
+    default: m.OwnerBookingsPage,
+  })),
+)
+const OwnerBookingDetailPage = lazy(() =>
+  import('@/pages/owner/OwnerBookingDetailPage').then((m) => ({
+    default: m.OwnerBookingDetailPage,
+  })),
+)
+const AdminBookingsPage = lazy(() =>
+  import('@/pages/admin/AdminBookingsPage').then((m) => ({
+    default: m.AdminBookingsPage,
+  })),
+)
+const AdminBookingDetailPage = lazy(() =>
+  import('@/pages/admin/AdminBookingDetailPage').then((m) => ({
+    default: m.AdminBookingDetailPage,
+  })),
+)
 
 export function AppRouter() {
   return (
     <BrowserRouter>
       <SessionBootstrap>
+        <BookingRealtimeBridge />
         <Suspense
           fallback={
             <div className="min-h-screen flex items-center justify-center bg-surface-soft text-sm font-medium text-slate-500">
-              Loading ParkEase…
+              Loading Parqorbit…
             </div>
           }
         >
@@ -87,6 +119,22 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['CUSTOMER']} loginPath="/user/login">
                   <CustomerAccountPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/bookings"
+              element={
+                <ProtectedRoute allowedRoles={['CUSTOMER']} loginPath="/user/login">
+                  <CustomerBookingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/bookings/:id"
+              element={
+                <ProtectedRoute allowedRoles={['CUSTOMER']} loginPath="/user/login">
+                  <CustomerBookingDetailPage />
                 </ProtectedRoute>
               }
             />
@@ -124,6 +172,22 @@ export function AppRouter() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/owner/bookings"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerBookingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/bookings/:id"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerBookingDetailPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected Admin routes (not publicly linked anywhere) */}
             <Route
@@ -147,6 +211,22 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminListingDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/bookings"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminBookingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/bookings/:id"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminBookingDetailPage />
                 </ProtectedRoute>
               }
             />

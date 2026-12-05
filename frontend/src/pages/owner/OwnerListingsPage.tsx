@@ -97,11 +97,17 @@ export function OwnerListingsPage() {
               My Parking Spaces
             </h1>
             <p className="text-sm text-slate-600">
-              Create, configure, upload photos, and submit your parking facilities for ParkEase
+              Create, configure, upload photos, and submit your parking facilities for Parqorbit
               discovery.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/owner/bookings">
+                <Clock className="h-4 w-4 text-brand-teal" />
+                Bookings &amp; Gate Check-In
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" asChild>
               <Link to="/owner/onboarding">
                 <Building2 className="h-4 w-4" />

@@ -91,7 +91,7 @@ export const PLATFORM_FEATURES = [
 ] as const
 
 /**
- * Illustrative user-story perspectives demonstrating intended ParkEase workflows.
+ * Illustrative user-story perspectives demonstrating intended Parqorbit workflows.
  * Explicitly presented as sample design scenarios, not testimonials from real customers.
  */
 export const ILLUSTRATIVE_SCENARIOS: IllustrativeScenario[] = [
@@ -183,9 +183,9 @@ export const FAQ_ITEMS: FaqEntry[] = [
   {
     id: 'faq-owner-list',
     audience: 'owners',
-    question: 'Who can list parking spaces on ParkEase once owner onboarding launches?',
+    question: 'Who can list parking spaces on Parqorbit once owner onboarding launches?',
     answer:
-      'ParkEase is being designed for commercial garage operators, mixed-use residential and office buildings, event venues, and authorized private lot owners looking to publish unused parking capacity on defined schedules.',
+      'Parqorbit is being designed for commercial garage operators, mixed-use residential and office buildings, event venues, and authorized private lot owners looking to publish unused parking capacity on defined schedules.',
   },
   {
     id: 'faq-owner-estimator',

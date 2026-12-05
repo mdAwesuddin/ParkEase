@@ -24,11 +24,11 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-5">
-            <Link to="/" aria-label="ParkEase Home">
+            <Link to="/" aria-label="Parqorbit Home">
               <BrandLogo variant="light" />
             </Link>
             <p className="text-sm leading-relaxed text-slate-400 max-w-sm">
-              ParkEase is a parking marketplace built to connect urban drivers with
+              Parqorbit is a parking marketplace built to connect urban drivers with
               well-maintained garages, EV hubs, and private property spaces.
             </p>
             <div className="inline-flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5 text-xs text-slate-400 max-w-sm">
@@ -135,11 +135,11 @@ export function Footer() {
         <div className="mt-14 pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <MapPin className="h-3.5 w-3.5 text-brand-teal" />
-            <span>&copy; {CURRENT_YEAR} ParkEase Marketplace. All rights reserved.</span>
+            <span>&copy; {CURRENT_YEAR} Parqorbit Marketplace. All rights reserved.</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <a href="/#about-us" className="hover:text-slate-300 transition-colors">
-              About ParkEase
+              About Parqorbit
             </a>
             <a href="/#faq" className="hover:text-slate-300 transition-colors">
               Demo Data Notice

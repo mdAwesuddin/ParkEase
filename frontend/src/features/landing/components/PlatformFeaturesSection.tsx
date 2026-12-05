@@ -27,7 +27,7 @@ export function PlatformFeaturesSection() {
         <Reveal className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-7 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">
-              About ParkEase &amp; Platform Features
+              About Parqorbit &amp; Platform Features
             </p>
             <h2 className="font-heading text-3xl sm:text-4xl font-extrabold text-brand-navy leading-tight">
               A modular parking marketplace engineered for clarity
@@ -35,7 +35,7 @@ export function PlatformFeaturesSection() {
           </div>
           <div className="lg:col-span-5">
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              ParkEase is being developed module by module—starting with this interactive
+              Parqorbit is being developed module by module—starting with this interactive
               public discovery experience and expanding into geospatial search, owner space
               management, and booking workflows.
             </p>

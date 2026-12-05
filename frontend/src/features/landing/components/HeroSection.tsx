@@ -39,7 +39,7 @@ export function HeroSection() {
               transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
               className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-300"
             >
-              ParkEase Urban Parking Marketplace
+              Parqorbit Urban Parking Marketplace
             </motion.p>
 
             <motion.h1

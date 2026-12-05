@@ -78,3 +78,28 @@ export function createSearchRateLimiter(config: AppEnv, overrides: { windowMs?: 
   })
 }
 
+export function createBookingVerifyRateLimiter(
+  config: AppEnv,
+  overrides: { windowMs?: number; verifyMax?: number } = {},
+) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const verifyMax = overrides.verifyMax ?? config.RATE_LIMIT_BOOKING_VERIFY_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: verifyMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many entry verification requests. Please wait before trying again.',
+        },
+      })
+    },
+  })
+}
+
+

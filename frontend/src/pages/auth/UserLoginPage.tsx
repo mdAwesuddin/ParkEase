@@ -12,7 +12,7 @@ export function UserLoginPage() {
       submitLabel="Send Verification Code"
       redirectPath="/account"
       sideTitle="Urban parking planned before you turn the key."
-      sideDescription="ParkEase uses passwordless email OTP authentication so drivers can sign in quickly without managing extra passwords."
+      sideDescription="Parqorbit uses passwordless email OTP authentication so drivers can sign in quickly without managing extra passwords."
       sideBullets={[
         'Automatic driver profile setup on first verified email sign-in',
         'Use the same email later if you also list spaces as a Parking Owner',

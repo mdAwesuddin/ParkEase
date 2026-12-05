@@ -52,7 +52,7 @@ export function CustomerBenefitsSection() {
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
                 Whether commuting downtown, catching a flight, or charging an electric vehicle
-                between appointments, ParkEase structures the details that actually matter.
+                between appointments, Parqorbit structures the details that actually matter.
               </p>
             </Reveal>
 

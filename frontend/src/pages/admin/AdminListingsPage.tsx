@@ -67,7 +67,7 @@ export function AdminListingsPage() {
     <div className="min-h-screen bg-surface-soft">
       <header className="border-b border-slate-200 bg-white">
         <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal" aria-label="ParkEase Admin Portal">
+          <Link to="/admin/portal" aria-label="Parqorbit Admin Portal">
             <BrandLogo />
           </Link>
           <div className="flex items-center gap-3">

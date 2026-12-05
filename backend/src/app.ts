@@ -12,6 +12,7 @@ import { createAuthorizeMiddleware } from './middlewares/authorize.js'
 import { createCsrfProtectionMiddleware } from './middlewares/csrfProtection.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
 import {
+  createBookingVerifyRateLimiter,
   createOtpRateLimiters,
   createSearchRateLimiter,
   type RateLimiterOverrides,
@@ -21,6 +22,20 @@ import { createAdminRouter } from './modules/admin/admin.routes.js'
 import { AuthController } from './modules/auth/auth.controller.js'
 import { createAuthRouter } from './modules/auth/auth.routes.js'
 import { AuthService } from './modules/auth/auth.service.js'
+import { AvailabilityService } from './modules/bookings/availability.service.js'
+import { BookingService } from './modules/bookings/booking.service.js'
+import {
+  createAdminBookingsRouter,
+  createCustomerBookingsRouter,
+  createOwnerBookingsRouter,
+  createParkingBookingPublicRouter,
+} from './modules/bookings/bookings.routes.js'
+import {
+  DeferredPhase5PaymentProvider,
+  type PaymentGatewayProvider,
+} from './modules/bookings/payment.provider.js'
+import { BookingPricingService } from './modules/bookings/pricing.service.js'
+import { QrCredentialService } from './modules/bookings/qr.service.js'
 import { NodemailerSmtpProvider } from './modules/email/email.provider.js'
 import { EmailService } from './modules/email/email.service.js'
 import {
@@ -36,6 +51,7 @@ import { OwnerListingsService } from './modules/owner-listings/ownerListings.ser
 import { createOwnersRouter } from './modules/owners/owners.routes.js'
 import { createParkingDiscoveryRouter } from './modules/parking/parkingDiscovery.routes.js'
 import { ParkingDiscoveryService } from './modules/parking/parkingDiscovery.service.js'
+import { RealtimeService } from './modules/realtime/socket.service.js'
 import { JwtService } from './modules/sessions/jwt.service.js'
 import { SessionService } from './modules/sessions/session.service.js'
 import { createUsersRouter } from './modules/users/users.routes.js'
@@ -46,10 +62,19 @@ export interface CreateAppOptions {
   emailService?: EmailService
   mediaStorage?: MediaStorageProvider
   geocoder?: GeocodingProvider
-  rateLimits?: RateLimiterOverrides & { searchMax?: number }
+  paymentProvider?: PaymentGatewayProvider
+  realtimeService?: RealtimeService
+  rateLimits?: RateLimiterOverrides & { searchMax?: number; verifyMax?: number }
 }
 
-export function createApp(options: CreateAppOptions = {}): Express {
+export interface CreatedAppBundle {
+  app: Express
+  bookingService: BookingService
+  realtimeService: RealtimeService
+  jwtService: JwtService
+}
+
+export function createAppWithServices(options: CreateAppOptions = {}): CreatedAppBundle {
   const config = options.config ?? defaultEnv
   const prisma = options.prisma ?? defaultPrisma
   const emailService = options.emailService ?? new EmailService(new NodemailerSmtpProvider(config))
@@ -90,11 +115,30 @@ export function createApp(options: CreateAppOptions = {}): Express {
     geocoder,
   })
 
+  const realtimeService =
+    options.realtimeService ?? new RealtimeService({ prisma, jwtService, config })
+  const availabilityService = new AvailabilityService({ prisma, config })
+  const pricingService = new BookingPricingService()
+  const paymentProvider = options.paymentProvider ?? new DeferredPhase5PaymentProvider()
+  const qrService = new QrCredentialService(config)
+
+  const bookingService = new BookingService({
+    prisma,
+    config,
+    availability: availabilityService,
+    pricing: pricingService,
+    paymentProvider,
+    qrService,
+    emailService,
+    realtimeService,
+  })
+
   const authenticate = createAuthenticateMiddleware(jwtService)
   const authorize = createAuthorizeMiddleware(prisma)
   const csrfProtection = createCsrfProtectionMiddleware(config)
   const { otpIpLimiter, otpEmailLimiter } = createOtpRateLimiters(config, options.rateLimits)
   const searchRateLimiter = createSearchRateLimiter(config, options.rateLimits)
+  const bookingVerifyRateLimiter = createBookingVerifyRateLimiter(config, options.rateLimits)
 
   const app = express()
   app.disable('x-powered-by')
@@ -129,7 +173,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
         success: true,
         data: {
           status: 'ok',
-          service: 'parkease-backend',
+          brand: 'Parqorbit',
+          service: 'parqorbit-backend',
           database: 'connected',
         },
       })
@@ -152,12 +197,30 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use('/api/v1/users', createUsersRouter({ prisma, authenticate, authorize }))
   app.use('/api/v1/owners', createOwnersRouter({ prisma, authenticate, authorize }))
   app.use(
+    '/api/v1/owners',
+    createOwnerBookingsRouter({
+      service: bookingService,
+      authenticate,
+      authorize,
+      verifyRateLimiter: bookingVerifyRateLimiter,
+    }),
+  )
+  app.use(
     '/api/v1/owners/parking-listings',
     createOwnerListingsRouter({
       service: ownerListingsService,
       authenticate,
       authorize,
       maxImageSizeBytes: config.MAX_IMAGE_SIZE_BYTES,
+    }),
+  )
+
+  // Mount Phase 4 availability/quote routes BEFORE GET /:id in parking discovery router
+  app.use(
+    '/api/v1/parking',
+    createParkingBookingPublicRouter({
+      service: bookingService,
+      searchRateLimiter,
     }),
   )
   app.use(
@@ -167,10 +230,32 @@ export function createApp(options: CreateAppOptions = {}): Express {
       searchRateLimiter,
     }),
   )
+
+  app.use(
+    '/api/v1/bookings',
+    createCustomerBookingsRouter({
+      service: bookingService,
+      authenticate,
+      authorize,
+    }),
+  )
+
+  app.use(
+    '/api/v1/admin',
+    createAdminBookingsRouter({
+      service: bookingService,
+      authenticate,
+      authorize,
+    }),
+  )
   app.use('/api/v1/admin', createAdminRouter({ prisma, authenticate, authorize }))
 
   app.use(notFoundHandler)
   app.use(errorHandler)
 
-  return app
+  return { app, bookingService, realtimeService, jwtService }
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
+  return createAppWithServices(options).app
 }

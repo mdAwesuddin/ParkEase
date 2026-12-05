@@ -62,7 +62,7 @@ export function TestimonialsSection() {
               Designed around real-world urban parking needs
             </h2>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Explore sample perspectives illustrating how ParkEase aims to serve everyday
+              Explore sample perspectives illustrating how Parqorbit aims to serve everyday
               drivers and space owners once live booking launches.
             </p>
           </div>

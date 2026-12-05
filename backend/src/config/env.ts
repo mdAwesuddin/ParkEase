@@ -33,7 +33,7 @@ const envSchema = z.object({
     .default(false),
   MAIL_USER: z.string().optional().default(''),
   MAIL_PASSWORD: z.string().optional().default(''),
-  MAIL_FROM: z.string().default('ParkEase <noreply@parkease.local>'),
+  MAIL_FROM: z.string().default('Parqorbit <noreply@parqorbit.local>'),
   MAILPIT_WEB_URL: z.string().optional().default('http://localhost:8025'),
 
   // Phase 3: Media uploads, geocoding, and public discovery rate limiting
@@ -42,8 +42,16 @@ const envSchema = z.object({
   MAX_IMAGES_PER_LISTING: z.coerce.number().int().min(1).max(20).default(8),
   GEOCODER_PROVIDER: z.enum(['nominatim', 'disabled']).default('nominatim'),
   NOMINATIM_BASE_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
-  NOMINATIM_USER_AGENT: z.string().default('ParkEase-Discovery/1.0 (+https://parkease.local)'),
+  NOMINATIM_USER_AGENT: z.string().default('Parqorbit-Discovery/1.0 (+https://parqorbit.local)'),
   RATE_LIMIT_SEARCH_MAX: z.coerce.number().int().positive().default(120),
+
+  // Phase 4: Booking Engine, Reservation Holds, QR Access & Real-Time Operations
+  BOOKING_HOLD_TTL_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+  BOOKING_CHECKIN_EARLY_MINUTES: z.coerce.number().int().min(0).max(240).default(30),
+  BOOKING_MAX_DURATION_HOURS: z.coerce.number().int().min(1).max(720).default(168),
+  BOOKING_HOLD_SWEEP_INTERVAL_MS: z.coerce.number().int().min(5000).max(3600000).default(60000),
+  QR_TOKEN_SECRET: z.string().min(32).optional(),
+  RATE_LIMIT_BOOKING_VERIFY_MAX: z.coerce.number().int().positive().default(60),
 })
 
 export type AppEnv = z.infer<typeof envSchema>

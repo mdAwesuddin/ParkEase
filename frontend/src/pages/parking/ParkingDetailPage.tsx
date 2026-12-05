@@ -2,14 +2,12 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
-  Building2,
   Car,
   CheckCircle2,
   Clock,
   ImageIcon,
   Info,
   Loader2,
-  Lock,
   MapPin,
   Navigation,
   ShieldCheck,
@@ -19,6 +17,7 @@ import { Navbar } from '@/components/layout/Navbar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { BookingWidget } from '@/features/bookings/components/BookingWidget'
 import { LeafletDiscoveryMap } from '@/features/parking/components/LeafletDiscoveryMap'
 import { useGetPublicParkingDetailQuery } from '@/features/parking/parkingApi'
 import {
@@ -363,59 +362,15 @@ export function ParkingDetailPage() {
               </Card>
             </div>
 
-            {/* Sticky Sidebar Summary & Disabled Phase 4 Booking Placeholder */}
+            {/* Sticky Sidebar: Live Phase 4 Booking Widget */}
             <div className="lg:col-span-4 lg:sticky lg:top-[92px] space-y-4">
-              <Card className="border-slate-200 shadow-sm">
-                <CardContent className="p-6 space-y-5">
-                  <div className="flex items-baseline justify-between border-b border-slate-100 pb-4">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Starting Rate
-                      </p>
-                      <p className="font-heading text-3xl font-extrabold text-brand-navy tabular-nums">
-                        {formatPrice(listing.startingHourlyRate, listing.currency)}
-                        <span className="text-sm font-medium text-slate-500"> / hour</span>
-                      </p>
-                    </div>
-                    <Badge variant="teal">{listing.totalCapacity} bays</Badge>
-                  </div>
-
-                  <div className="space-y-2 text-xs text-slate-600">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="h-4 w-4 text-brand-teal shrink-0" />
-                      <span>
-                        Operated by{' '}
-                        <strong className="text-brand-navy">
-                          {listing.operator.businessName}
-                        </strong>
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Car className="h-4 w-4 text-brand-teal shrink-0" />
-                      <span>
-                        Supports {listing.capacities.length} vehicle categor
-                        {listing.capacities.length === 1 ? 'y' : 'ies'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <Button
-                      type="button"
-                      disabled
-                      className="w-full h-12 cursor-not-allowed opacity-75"
-                      aria-disabled="true"
-                    >
-                      <Lock className="h-4 w-4" />
-                      Book Parking Space (Coming in Phase 4)
-                    </Button>
-                    <p className="text-[11px] text-center text-slate-500 leading-relaxed">
-                      Online slot reservations, QR passes, and payments are intentionally disabled
-                      during Phase 3 discovery and will launch in Phase 4.
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              <BookingWidget listing={listing} />
+              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+                Operated by{' '}
+                <strong className="text-brand-navy">{listing.operator.businessName}</strong> ·
+                Supports {listing.capacities.length} vehicle categor
+                {listing.capacities.length === 1 ? 'y' : 'ies'}
+              </div>
             </div>
           </div>
         )}
