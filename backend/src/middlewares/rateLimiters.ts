@@ -1,0 +1,58 @@
+import type { Request } from 'express'
+import rateLimit from 'express-rate-limit'
+import type { AppEnv } from '../config/env.js'
+import { normalizeEmail } from '../utils/emailNormalize.js'
+
+export interface RateLimiterOverrides {
+  windowMs?: number
+  ipMax?: number
+  emailMax?: number
+}
+
+/**
+ * Dual-layer rate limiting (IP + normalized email) isolated behind a single factory
+ * so a Redis store adapter can replace the default in-memory store in multi-node production.
+ */
+export function createOtpRateLimiters(config: AppEnv, overrides: RateLimiterOverrides = {}) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const ipMax = overrides.ipMax ?? config.RATE_LIMIT_OTP_IP_MAX
+  const emailMax = overrides.emailMax ?? config.RATE_LIMIT_OTP_EMAIL_MAX
+
+  const otpIpLimiter = rateLimit({
+    windowMs,
+    limit: ipMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many authentication requests from this IP. Please try again later.',
+        },
+      })
+    },
+  })
+
+  const otpEmailLimiter = rateLimit({
+    windowMs,
+    limit: emailMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator(req: Request): string {
+      const email = typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : ''
+      return email ? `email:${email}` : `ip:${req.ip ?? 'unknown'}`
+    },
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many authentication requests for this email. Please try again later.',
+        },
+      })
+    },
+  })
+
+  return { otpIpLimiter, otpEmailLimiter }
+}

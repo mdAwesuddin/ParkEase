@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.7
+    container_name: parkease-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-parkease}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-parkease_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-parkease_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - parkease_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-parkease} -d ${POSTGRES_DB:-parkease_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: parkease-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+volumes:
+  parkease_pgdata:

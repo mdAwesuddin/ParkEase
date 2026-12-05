@@ -4,20 +4,22 @@ import { AuthShell } from './AuthShell'
 export function OwnerLoginPage() {
   return (
     <AuthShell
+      intendedRole="OWNER"
       portalTag="Space Owner Portal"
       heading="Sign in as a parking owner"
-      subheading="Manage published parking bays, availability schedules, and facility details from your dedicated owner workspace."
+      subheading="Verify your email with a 6-digit code to access owner onboarding. Existing ParkEase customers can use their same email to add owner access."
       emailPlaceholder="partner@propertygroup.com"
-      submitLabel="Continue to Owner Portal (Preview)"
+      submitLabel="Send Owner Verification Code"
+      redirectPath="/owner/onboarding"
       sideTitle="Put underutilized urban parking capacity to structured use."
       sideDescription="Designed for commercial garages, office buildings, and mixed-use properties seeking organized scheduling and clear driver instructions."
       sideBullets={[
-        'Publish spaces with structured clearances, EV tags, and access methods',
-        'Configure daytime, evening, or weekend operating windows',
-        'Keep property operations cleanly separated from driver accounts',
+        'Creates your Owner Profile with INCOMPLETE status ready for onboarding',
+        'Seamlessly adds OWNER access to an existing CUSTOMER email without duplicates',
+        'Switch cleanly between Driver and Owner roles from your account menu',
       ]}
       sideImage="/images/waterfront-courtyard.jpg"
-      phaseNote="Phase 1 UI Preview: The Owner Dashboard and backend authentication will be built in upcoming phases. Form submission runs local client validation only."
+      infoNote="Local dev tip: Owner verification emails arrive in Mailpit (http://localhost:8025). New owner profiles start as INCOMPLETE until submitted for review."
       footerExtra={
         <p className="text-center text-sm text-slate-600">
           Looking to find a parking space instead?{' '}

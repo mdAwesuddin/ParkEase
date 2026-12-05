@@ -1,28 +1,30 @@
 import { AuthShell } from './AuthShell'
 
 /**
- * Prepared entry route for future platform administration.
+ * Direct-access entry route for pre-provisioned platform administrators.
  * Intentionally unlinked from all public navigation, landing sections, and footers.
- * Note: An unlinked route does not provide security; strict server-side authentication
- * and role-based access control (RBAC) will be enforced in the Phase 2 backend.
+ * Backend endpoints (/api/v1/auth/admin/email/* and /api/v1/admin/*) enforce strict
+ * pre-provisioned ADMIN role verification on every request.
  */
 export function AdminLoginPage() {
   return (
     <AuthShell
-      portalTag="Operations Entry"
-      heading="Platform administration sign in"
-      subheading="Reserved entry interface for future internal platform operations and listing moderation workflows."
-      emailPlaceholder="admin@parkease.internal"
-      submitLabel="Verify Form Layout (Preview)"
-      sideTitle="Prepared internal operations gateway."
-      sideDescription="This route is scaffolded ahead of backend role-based access control so routing architecture remains consistent across phases."
+      intendedRole="ADMIN"
+      portalTag="Platform Administration"
+      heading="Administrator sign in"
+      subheading="Enter your pre-provisioned administrator email to receive a 6-digit verification code."
+      emailPlaceholder="admin@parkease.local"
+      submitLabel="Request Admin Verification Code"
+      redirectPath="/admin/portal"
+      sideTitle="Restricted internal operations gateway."
+      sideDescription="Authentication succeeds exclusively for pre-provisioned ADMIN accounts. Public users cannot self-register or escalate privileges here."
       sideBullets={[
-        'Route prepared separately from public driver and owner navigation',
-        'Server-side authentication and RBAC authorization will govern all admin APIs',
-        'No administrative dashboard or privileged actions exist in Phase 1',
+        'Dedicated backend admin OTP endpoints with anti-enumeration responses',
+        'Live database role and account status checks on every admin API request',
+        'No public links to this route anywhere in the marketplace UI',
       ]}
       sideImage="/images/hero-pavilion.jpg"
-      phaseNote="Architecture Notice: Keeping this route unlinked from public UI is a navigation decision, not a security boundary. Full backend authentication and role-based authorization will be implemented in Phase 2."
+      infoNote="Security Notice: Only previously provisioned ADMIN accounts receive verification codes. All admin endpoints require backend ADMIN authorization."
     />
   )
 }

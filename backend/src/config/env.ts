@@ -1,0 +1,53 @@
+import 'dotenv/config'
+import { z } from 'zod'
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+  BACKEND_URL: z.string().url().default('http://localhost:4000'),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
+
+  OTP_HASH_SECRET: z.string().min(32, 'OTP_HASH_SECRET must be at least 32 characters'),
+  OTP_LENGTH: z.coerce.number().int().min(6).max(6).default(6),
+  OTP_EXPIRY_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(5).max(300).default(60),
+
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
+  RATE_LIMIT_OTP_IP_MAX: z.coerce.number().int().positive().default(20),
+  RATE_LIMIT_OTP_EMAIL_MAX: z.coerce.number().int().positive().default(10),
+
+  MAIL_HOST: z.string().default('localhost'),
+  MAIL_PORT: z.coerce.number().int().positive().default(1025),
+  MAIL_SECURE: z
+    .union([z.boolean(), z.string()])
+    .transform((v) => v === true || v === 'true')
+    .default(false),
+  MAIL_USER: z.string().optional().default(''),
+  MAIL_PASSWORD: z.string().optional().default(''),
+  MAIL_FROM: z.string().default('ParkEase <noreply@parkease.local>'),
+  MAILPIT_WEB_URL: z.string().optional().default('http://localhost:8025'),
+})
+
+export type AppEnv = z.infer<typeof envSchema>
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
+  const parsed = envSchema.safeParse(source)
+  if (!parsed.success) {
+    const formatted = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ')
+    throw new Error(`Invalid environment configuration: ${formatted}`)
+  }
+  return parsed.data
+}
+
+export const env: AppEnv = loadEnv()

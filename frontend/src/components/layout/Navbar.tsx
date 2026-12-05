@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion'
-import { Building2, Menu, User, X } from 'lucide-react'
+import { Building2, LogOut, Menu, User, X } from 'lucide-react'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { BrandLogo } from '@/components/shared/BrandLogo'
-import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
+import { useLogoutMutation } from '@/features/auth/authApi'
+import { clearAuth, setActiveRole } from '@/features/auth/authSlice'
+import { EASE_OUT_EXPO } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const NAV_LINKS = [
@@ -19,6 +22,11 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const { user, activeRole } = useAppSelector((state) => state.auth)
+  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
+
   const { scrollYProgress } = useScroll()
   const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 })
 
@@ -39,6 +47,19 @@ export function Navbar() {
       }
     }
   }
+
+  const handleLogout = async () => {
+    setMobileOpen(false)
+    try {
+      await logoutMutation().unwrap()
+    } finally {
+      dispatch(clearAuth())
+      navigate('/', { replace: true })
+    }
+  }
+
+  const hasCustomer = Boolean(user?.roles.includes('CUSTOMER'))
+  const hasOwner = Boolean(user?.roles.includes('OWNER'))
 
   return (
     <header
@@ -77,24 +98,75 @@ export function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2.5">
-          <Button variant="ghost" size="sm" asChild className="h-10 px-4 text-sm font-semibold">
-            <Link to="/user/login">
-              <User className="h-4 w-4 text-slate-500" />
-              User Login
-            </Link>
-          </Button>
-          <Button
-            variant="navy"
-            size="sm"
-            asChild
-            className="h-10 px-4 text-sm font-semibold transition-transform hover:-translate-y-0.5"
-          >
-            <Link to="/owner/login">
-              <Building2 className="h-4 w-4 text-brand-teal" />
-              Owner Login
-            </Link>
-          </Button>
+        {/* Right Actions: Public User/Owner Login OR Authenticated Account & Role Switcher */}
+        <div className="hidden lg:flex items-center gap-2">
+          {user && (hasCustomer || hasOwner) ? (
+            <>
+              {hasCustomer && (
+                <Button
+                  variant={activeRole === 'CUSTOMER' ? 'outline' : 'ghost'}
+                  size="sm"
+                  className="h-9 px-3.5 text-xs font-semibold"
+                  onClick={() => {
+                    dispatch(setActiveRole('CUSTOMER'))
+                    navigate('/account')
+                  }}
+                >
+                  <User className="h-3.5 w-3.5 text-brand-teal" />
+                  Driver Account
+                </Button>
+              )}
+              {hasOwner && (
+                <Button
+                  variant={activeRole === 'OWNER' ? 'navy' : 'outline'}
+                  size="sm"
+                  className="h-9 px-3.5 text-xs font-semibold"
+                  onClick={() => {
+                    dispatch(setActiveRole('OWNER'))
+                    navigate('/owner/onboarding')
+                  }}
+                >
+                  <Building2 className="h-3.5 w-3.5 text-brand-teal" />
+                  Owner Portal
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 px-3 text-xs font-semibold text-slate-600"
+                disabled={isLoggingOut}
+                onClick={() => void handleLogout()}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="h-10 px-4 text-sm font-semibold"
+              >
+                <Link to="/user/login">
+                  <User className="h-4 w-4 text-slate-500" />
+                  User Login
+                </Link>
+              </Button>
+              <Button
+                variant="navy"
+                size="sm"
+                asChild
+                className="h-10 px-4 text-sm font-semibold transition-transform hover:-translate-y-0.5"
+              >
+                <Link to="/owner/login">
+                  <Building2 className="h-4 w-4 text-brand-teal" />
+                  Owner Login
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
 
         <button
@@ -145,18 +217,61 @@ export function Navbar() {
               </nav>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-100">
-                <Button variant="outline" asChild className="w-full justify-center">
-                  <Link to="/user/login" onClick={() => setMobileOpen(false)}>
-                    <User className="h-4 w-4 text-slate-500" />
-                    User Login
-                  </Link>
-                </Button>
-                <Button variant="navy" asChild className="w-full justify-center">
-                  <Link to="/owner/login" onClick={() => setMobileOpen(false)}>
-                    <Building2 className="h-4 w-4 text-brand-teal" />
-                    Owner Login
-                  </Link>
-                </Button>
+                {user && (hasCustomer || hasOwner) ? (
+                  <>
+                    {hasCustomer && (
+                      <Button
+                        variant="outline"
+                        className="w-full justify-center"
+                        onClick={() => {
+                          setMobileOpen(false)
+                          dispatch(setActiveRole('CUSTOMER'))
+                          navigate('/account')
+                        }}
+                      >
+                        <User className="h-4 w-4 text-brand-teal" />
+                        Driver Account
+                      </Button>
+                    )}
+                    {hasOwner && (
+                      <Button
+                        variant="navy"
+                        className="w-full justify-center"
+                        onClick={() => {
+                          setMobileOpen(false)
+                          dispatch(setActiveRole('OWNER'))
+                          navigate('/owner/onboarding')
+                        }}
+                      >
+                        <Building2 className="h-4 w-4 text-brand-teal" />
+                        Owner Portal
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      className="w-full justify-center sm:col-span-2"
+                      onClick={() => void handleLogout()}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Sign Out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="outline" asChild className="w-full justify-center">
+                      <Link to="/user/login" onClick={() => setMobileOpen(false)}>
+                        <User className="h-4 w-4 text-slate-500" />
+                        User Login
+                      </Link>
+                    </Button>
+                    <Button variant="navy" asChild className="w-full justify-center">
+                      <Link to="/owner/login" onClick={() => setMobileOpen(false)}>
+                        <Building2 className="h-4 w-4 text-brand-teal" />
+                        Owner Login
+                      </Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </motion.div>

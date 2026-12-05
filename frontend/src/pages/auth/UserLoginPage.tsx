@@ -4,20 +4,22 @@ import { AuthShell } from './AuthShell'
 export function UserLoginPage() {
   return (
     <AuthShell
+      intendedRole="CUSTOMER"
       portalTag="Driver Account"
-      heading="Sign in to your driver account"
-      subheading="Access upcoming parking bookings, saved vehicle profiles, and digital gate passes once booking launches."
+      heading="Sign in with your email"
+      subheading="Enter your email address to receive a 6-digit verification code. New driver accounts are created automatically upon verification."
       emailPlaceholder="driver@example.com"
-      submitLabel="Continue to User Portal (Preview)"
+      submitLabel="Send Verification Code"
+      redirectPath="/account"
       sideTitle="Urban parking planned before you turn the key."
-      sideDescription="ParkEase brings transparent hourly comparisons, EV charging tags, and vehicle clearance filters into one calm booking experience."
+      sideDescription="ParkEase uses passwordless email OTP authentication so drivers can sign in quickly without managing extra passwords."
       sideBullets={[
-        'Save multiple vehicle profiles including SUVs and electric vehicles',
-        'Review clear arrival directions and structure clearance notes',
-        'Manage upcoming parking windows from a dedicated driver view',
+        'Automatic driver profile setup on first verified email sign-in',
+        'Use the same email later if you also list spaces as a Parking Owner',
+        'Protected by single-use 6-digit codes and HttpOnly refresh sessions',
       ]}
       sideImage="/images/garage-downtown.jpg"
-      phaseNote="Phase 1 UI Preview: Backend driver authentication and account registration are scheduled for Phase 2. Submitting this form validates inputs locally only."
+      infoNote="Local dev tip: OTP emails are delivered to your local Mailpit inbox (http://localhost:8025). Never share verification codes."
       footerExtra={
         <p className="text-center text-sm text-slate-600">
           Managing a parking facility or private space?{' '}

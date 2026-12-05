@@ -1,0 +1,112 @@
+import { Link, useNavigate } from 'react-router-dom'
+import { CheckCircle2, Loader2, LogOut, ShieldCheck } from 'lucide-react'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { BrandLogo } from '@/components/shared/BrandLogo'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useGetAdminOverviewQuery, useLogoutMutation } from '@/features/auth/authApi'
+import { clearAuth } from '@/features/auth/authSlice'
+
+export function AdminPortalPage() {
+  const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const user = useAppSelector((state) => state.auth.user)
+  const { data, isLoading, isError } = useGetAdminOverviewQuery()
+  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
+
+  const handleLogout = async () => {
+    try {
+      await logoutMutation().unwrap()
+    } finally {
+      dispatch(clearAuth())
+      navigate('/', { replace: true })
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-surface-soft">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="container h-[70px] flex items-center justify-between">
+          <Link to="/" aria-label="ParkEase Home">
+            <BrandLogo />
+          </Link>
+          <div className="flex items-center gap-3">
+            <Badge variant="default">ADMIN RBAC</Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleLogout()}
+              disabled={isLoggingOut}
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="container py-12 max-w-3xl space-y-6">
+        <div className="space-y-1.5">
+          <Badge variant="teal">Phase 2 RBAC Verification Screen</Badge>
+          <h1 className="font-heading text-3xl font-extrabold text-brand-navy">
+            Admin Authorization Verified
+          </h1>
+          <p className="text-sm text-slate-600">
+            This minimal screen confirms backend <code>ADMIN</code> role enforcement. Full admin
+            management tools will be implemented in a later phase.
+          </p>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-brand-teal" />
+              Backend RBAC Check (`GET /api/v1/admin/overview`)
+            </CardTitle>
+            <CardDescription>
+              Authenticated administrator: {user?.email}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {isLoading ? (
+              <div className="flex items-center gap-2 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Verifying backend ADMIN authorization…
+              </div>
+            ) : isError || !data ? (
+              <p className="text-sm font-medium text-red-600">
+                Backend ADMIN authorization check failed.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2.5 rounded-xl border border-brand-teal/25 bg-brand-teal-soft px-4 py-3 text-sm font-semibold text-brand-navy">
+                  <CheckCircle2 className="h-4 w-4 text-brand-teal" />
+                  Backend live DB role check passed ({data.roles.join(', ')})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Registered Users
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-navy tabular-nums">
+                      {data.summary.totalUsers}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Pending Owner Reviews
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-amber tabular-nums">
+                      {data.summary.pendingOwnerReviews}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  )
+}
