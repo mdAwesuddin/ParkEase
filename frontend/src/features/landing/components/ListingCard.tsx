@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import {
   ArrowUpRight,
   Footprints,
@@ -6,6 +7,7 @@ import {
   Umbrella,
   Zap,
 } from 'lucide-react'
+import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AMENITY_META } from '@/data/mockListings'
@@ -41,17 +43,23 @@ export function ListingCard({
   const hasSecurity = listing.amenities.includes('security_24_7')
 
   return (
-    <article
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      whileHover={{ y: -4 }}
+      transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
       onClick={onSelect}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
       className={cn(
-        'group cursor-pointer overflow-hidden rounded-2xl border bg-white transition-all duration-200',
+        'group cursor-pointer overflow-hidden rounded-2xl border bg-white transition-shadow duration-300',
         isSelected
           ? 'border-brand-teal ring-2 ring-brand-teal/20 shadow-card-hover'
           : isHovered
-            ? 'border-slate-300 shadow-card-hover -translate-y-0.5'
-            : 'border-slate-200/85 shadow-card hover:-translate-y-0.5 hover:shadow-card-hover',
+            ? 'border-slate-300 shadow-card-hover'
+            : 'border-slate-200/85 shadow-card hover:shadow-card-hover',
       )}
     >
       <div className="grid grid-cols-1 sm:grid-cols-12">
@@ -60,7 +68,7 @@ export function ListingCard({
           <img
             src={listing.image}
             alt={listing.name}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
           />
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
             <Badge className="bg-slate-950/80 text-white backdrop-blur-sm text-[11px]">
@@ -147,13 +155,14 @@ export function ListingCard({
                 e.stopPropagation()
                 onInspect()
               }}
+              className="group/btn"
             >
               Preview Details
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
             </Button>
           </div>
         </div>
       </div>
-    </article>
+    </motion.article>
   )
 }

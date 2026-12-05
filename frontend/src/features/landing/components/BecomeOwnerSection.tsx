@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { ArrowRight, Building2, CalendarDays, Info, Sliders } from 'lucide-react'
+import { AnimatedCurrency, Reveal } from '@/components/shared/MotionPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -16,12 +18,12 @@ export function BecomeOwnerSection() {
   return (
     <section
       id="for-owners"
-      className="py-20 lg:py-24 bg-brand-navy text-white scroll-mt-20"
+      className="py-20 lg:py-24 bg-brand-navy text-white scroll-mt-20 overflow-hidden"
     >
       <div className="container">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Narrative */}
-          <div className="lg:col-span-6 space-y-6">
+          <Reveal x={-24} y={0} className="lg:col-span-6 space-y-6">
             <Badge variant="dark" className="text-teal-300 border-teal-400/25 bg-teal-400/10">
               For Parking Space Owners
             </Badge>
@@ -37,7 +39,11 @@ export function BecomeOwnerSection() {
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-1.5">
+              <motion.div
+                whileHover={{ y: -4 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-1.5 transition-colors hover:border-teal-400/30 hover:bg-white/[0.06]"
+              >
                 <Building2 className="h-5 w-5 text-brand-teal" />
                 <h3 className="font-heading text-sm font-bold text-white">
                   Flexible Facility Profiles
@@ -46,8 +52,12 @@ export function BecomeOwnerSection() {
                   Specify height clearance, covered status, EV chargers, and entry methods up
                   front.
                 </p>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-1.5">
+              </motion.div>
+              <motion.div
+                whileHover={{ y: -4 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 space-y-1.5 transition-colors hover:border-amber-400/30 hover:bg-white/[0.06]"
+              >
                 <CalendarDays className="h-5 w-5 text-brand-amber" />
                 <h3 className="font-heading text-sm font-bold text-white">
                   Schedule Control
@@ -56,14 +66,14 @@ export function BecomeOwnerSection() {
                   Plan availability for weekday evenings, weekends, or full-day commuter
                   windows.
                 </p>
-              </div>
+              </motion.div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button size="lg" asChild>
+              <Button size="lg" asChild className="group">
                 <Link to="/owner/login">
                   Owner Login
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </Button>
               <Button
@@ -75,10 +85,10 @@ export function BecomeOwnerSection() {
                 <a href="#faq">Owner FAQ</a>
               </Button>
             </div>
-          </div>
+          </Reveal>
 
-          {/* Right Interactive Illustrative Calculator */}
-          <div className="lg:col-span-6">
+          {/* Right Interactive Illustrative Calculator with Rolling Spring Counter */}
+          <Reveal x={24} y={0} delay={0.08} className="lg:col-span-6">
             <div className="rounded-3xl border border-white/12 bg-slate-900/90 p-6 sm:p-8 shadow-search space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -100,7 +110,6 @@ export function BecomeOwnerSection() {
               </div>
 
               <div className="space-y-5">
-                {/* Spaces Slider */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-300 font-medium">Available Spaces Listed</span>
@@ -118,7 +127,6 @@ export function BecomeOwnerSection() {
                   />
                 </div>
 
-                {/* Daily Rate Slider */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-300 font-medium">Sample Daily Rate per Space</span>
@@ -136,7 +144,6 @@ export function BecomeOwnerSection() {
                   />
                 </div>
 
-                {/* Active Days Slider */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-300 font-medium">Hypothetical Active Days / Month</span>
@@ -155,15 +162,16 @@ export function BecomeOwnerSection() {
                 </div>
               </div>
 
-              {/* Transparent Arithmetic Output */}
+              {/* Smoothly Tweened Arithmetic Output */}
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Illustrative Gross Monthly Scenario
                 </p>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-heading text-3xl sm:text-4xl font-extrabold text-teal-300 tabular-nums">
-                    {formatCurrency(illustrativeMonthlyTotal)}
-                  </span>
+                  <AnimatedCurrency
+                    value={illustrativeMonthlyTotal}
+                    className="font-heading text-3xl sm:text-4xl font-extrabold text-teal-300"
+                  />
                   <span className="text-xs text-slate-400 tabular-nums">
                     {spaceCount} &times; {formatCurrency(dailyRate)} &times; {activeDays} days
                   </span>
@@ -180,7 +188,7 @@ export function BecomeOwnerSection() {
                 </span>
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>

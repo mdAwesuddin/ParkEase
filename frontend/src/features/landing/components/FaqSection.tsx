@@ -1,3 +1,4 @@
+import { Reveal } from '@/components/shared/MotionPrimitives'
 import {
   Accordion,
   AccordionContent,
@@ -17,7 +18,7 @@ export function FaqSection() {
       className="py-20 lg:py-24 bg-white border-t border-slate-200/70 scroll-mt-20"
     >
       <div className="container max-w-4xl space-y-10">
-        <div className="text-center space-y-3">
+        <Reveal className="text-center space-y-3">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">
             Frequently Asked Questions
           </p>
@@ -28,38 +29,50 @@ export function FaqSection() {
             Learn how Phase 1 preview data works, how browser geolocation is handled, and how
             driver and owner portals are structured.
           </p>
-        </div>
+        </Reveal>
 
-        <Tabs defaultValue="drivers" className="w-full">
-          <div className="flex justify-center">
-            <TabsList>
-              <TabsTrigger value="drivers">For Drivers</TabsTrigger>
-              <TabsTrigger value="owners">For Parking Owners</TabsTrigger>
-            </TabsList>
-          </div>
+        <Reveal delay={0.08}>
+          <Tabs defaultValue="drivers" className="w-full">
+            <div className="flex justify-center">
+              <TabsList>
+                <TabsTrigger value="drivers">For Drivers</TabsTrigger>
+                <TabsTrigger value="owners">For Parking Owners</TabsTrigger>
+              </TabsList>
+            </div>
 
-          <TabsContent value="drivers">
-            <Accordion type="single" collapsible defaultValue={driverFaqs[0]?.id} className="space-y-3">
-              {driverFaqs.map((faq) => (
-                <AccordionItem key={faq.id} value={faq.id}>
-                  <AccordionTrigger>{faq.question}</AccordionTrigger>
-                  <AccordionContent>{faq.answer}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </TabsContent>
+            <TabsContent value="drivers">
+              <Accordion
+                type="single"
+                collapsible
+                defaultValue={driverFaqs[0]?.id}
+                className="space-y-3"
+              >
+                {driverFaqs.map((faq) => (
+                  <AccordionItem key={faq.id} value={faq.id}>
+                    <AccordionTrigger>{faq.question}</AccordionTrigger>
+                    <AccordionContent>{faq.answer}</AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </TabsContent>
 
-          <TabsContent value="owners">
-            <Accordion type="single" collapsible defaultValue={ownerFaqs[0]?.id} className="space-y-3">
-              {ownerFaqs.map((faq) => (
-                <AccordionItem key={faq.id} value={faq.id}>
-                  <AccordionTrigger>{faq.question}</AccordionTrigger>
-                  <AccordionContent>{faq.answer}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </TabsContent>
-        </Tabs>
+            <TabsContent value="owners">
+              <Accordion
+                type="single"
+                collapsible
+                defaultValue={ownerFaqs[0]?.id}
+                className="space-y-3"
+              >
+                {ownerFaqs.map((faq) => (
+                  <AccordionItem key={faq.id} value={faq.id}>
+                    <AccordionTrigger>{faq.question}</AccordionTrigger>
+                    <AccordionContent>{faq.answer}</AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </TabsContent>
+          </Tabs>
+        </Reveal>
       </div>
     </section>
   )

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   CalendarClock,
   Car,
@@ -9,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -125,7 +127,7 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
     <div className="w-full">
       <form
         onSubmit={handleSubmit}
-        className="rounded-3xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-search"
+        className="rounded-3xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-search transition-shadow duration-300 hover:shadow-[0_16px_48px_rgba(15,23,42,0.16)]"
         aria-label="Search parking spaces"
       >
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center lg:gap-2">
@@ -137,7 +139,7 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
             >
               Destination or Current Location
             </label>
-            <div className="mt-1 flex items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-surface-soft px-3 py-1.5 transition-colors focus-within:border-brand-teal focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-teal/20">
+            <div className="mt-1 flex items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-surface-soft px-3 py-1.5 transition-all duration-200 focus-within:border-brand-teal focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-teal/20">
               <MapPin className="h-4 w-4 shrink-0 text-brand-teal" />
               <input
                 id="destination-search-input"
@@ -169,8 +171,9 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={handleCurrentLocation}
                 disabled={search.geoStatus === 'locating'}
                 title="Use browser current location"
@@ -187,57 +190,63 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
                   <Crosshair className="h-3.5 w-3.5" />
                 )}
                 <span className="hidden sm:inline">Current Location</span>
-              </button>
+              </motion.button>
             </div>
 
-            {/* Autocomplete Dropdown */}
-            {showSuggestions && (
-              <div
-                role="listbox"
-                aria-label="Sample destinations"
-                className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card-hover"
-              >
-                <div className="border-b border-slate-100 bg-surface-soft px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Sample Destinations (Local Data)
-                </div>
-                <div className="max-h-64 overflow-y-auto p-1.5">
-                  {filteredSuggestions.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-slate-500">
-                      No sample destinations match &ldquo;{search.destinationQuery}&rdquo;. Press
-                      Find Parking to search all listing details.
-                    </div>
-                  ) : (
-                    filteredSuggestions.map((suggestion) => (
-                      <button
-                        key={suggestion.id}
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault()
-                          dispatch(
-                            selectDestinationPreset({
-                              label: suggestion.label,
-                              districtId: suggestion.districtId,
-                            }),
-                          )
-                          setShowSuggestions(false)
-                        }}
-                        className="flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-100/80"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-brand-navy">
-                            {suggestion.label}
-                          </p>
-                          <p className="truncate text-xs text-slate-500">{suggestion.subtitle}</p>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                          {suggestion.category}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
+            {/* Animated Autocomplete Dropdown */}
+            <AnimatePresence>
+              {showSuggestions && (
+                <motion.div
+                  role="listbox"
+                  aria-label="Sample destinations"
+                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                  className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card-hover"
+                >
+                  <div className="border-b border-slate-100 bg-surface-soft px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Sample Destinations (Local Data)
+                  </div>
+                  <div className="max-h-64 overflow-y-auto p-1.5">
+                    {filteredSuggestions.length === 0 ? (
+                      <div className="px-3 py-4 text-center text-xs text-slate-500">
+                        No sample destinations match &ldquo;{search.destinationQuery}&rdquo;. Press
+                        Find Parking to search all listing details.
+                      </div>
+                    ) : (
+                      filteredSuggestions.map((suggestion) => (
+                        <button
+                          key={suggestion.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            dispatch(
+                              selectDestinationPreset({
+                                label: suggestion.label,
+                                districtId: suggestion.districtId,
+                              }),
+                            )
+                            setShowSuggestions(false)
+                          }}
+                          className="flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-100/80"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-brand-navy">
+                              {suggestion.label}
+                            </p>
+                            <p className="truncate text-xs text-slate-500">{suggestion.subtitle}</p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            {suggestion.category}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Date & Time Range Popover */}
@@ -358,7 +367,7 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
               type="submit"
               id="find-parking-submit"
               disabled={search.isSearching}
-              className="h-[46px] w-full rounded-2xl text-sm font-bold shadow-sm"
+              className="h-[46px] w-full rounded-2xl text-sm font-bold shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"
             >
               {search.isSearching ? (
                 <>
@@ -376,23 +385,31 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
         </div>
       </form>
 
-      {/* Geolocation Feedback Banner */}
-      {search.geoMessage && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-2.5 text-xs text-slate-700 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center gap-2">
-            <Crosshair className="h-3.5 w-3.5 shrink-0 text-brand-teal" />
-            <span>{search.geoMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => dispatch(clearGeoMessage())}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-brand-navy"
-            aria-label="Dismiss location message"
+      {/* Animated Geolocation Feedback Banner */}
+      <AnimatePresence>
+        {search.geoMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-2.5 text-xs text-slate-700 shadow-sm backdrop-blur-sm"
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+            <div className="flex items-center gap-2">
+              <Crosshair className="h-3.5 w-3.5 shrink-0 text-brand-teal" />
+              <span>{search.geoMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => dispatch(clearGeoMessage())}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-brand-navy"
+              aria-label="Dismiss location message"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

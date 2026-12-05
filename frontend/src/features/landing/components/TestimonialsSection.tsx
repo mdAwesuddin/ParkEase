@@ -1,4 +1,7 @@
+import { motion } from 'framer-motion'
 import { Info, Quote } from 'lucide-react'
+import { Reveal } from '@/components/shared/MotionPrimitives'
+import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ILLUSTRATIVE_SCENARIOS } from '@/data/mockContent'
@@ -7,14 +10,18 @@ import type { IllustrativeScenario } from '@/types/parking'
 function ScenarioGrid({ items }: { items: IllustrativeScenario[] }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {items.map((item) => (
-        <article
+      {items.map((item, idx) => (
+        <motion.article
           key={item.id}
-          className="flex flex-col justify-between rounded-3xl border border-slate-200/85 bg-white p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card-hover space-y-6"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.4, delay: idx * 0.07, ease: EASE_OUT_EXPO }}
+          className="group flex flex-col justify-between rounded-3xl border border-slate-200/85 bg-white p-6 shadow-card transition-shadow duration-300 hover:border-brand-teal/35 hover:shadow-card-hover space-y-6"
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-teal-soft text-brand-teal transition-transform duration-300 group-hover:scale-110">
                 <Quote className="h-4 w-4" />
               </div>
               <Badge variant="neutral">{item.contextLabel}</Badge>
@@ -30,7 +37,7 @@ function ScenarioGrid({ items }: { items: IllustrativeScenario[] }) {
             </h3>
             <p className="text-xs font-medium text-brand-teal">Focus: {item.keyNeed}</p>
           </div>
-        </article>
+        </motion.article>
       ))}
     </div>
   )
@@ -43,7 +50,7 @@ export function TestimonialsSection() {
   return (
     <section className="py-20 lg:py-24">
       <div className="container space-y-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">
@@ -67,7 +74,7 @@ export function TestimonialsSection() {
               scenarios—not reviews or testimonials from verified customers.
             </span>
           </div>
-        </div>
+        </Reveal>
 
         <Tabs defaultValue="drivers" className="w-full">
           <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto">

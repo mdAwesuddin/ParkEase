@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion'
 import { Building2, Menu, User, X } from 'lucide-react'
 import { BrandLogo } from '@/components/shared/BrandLogo'
+import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -17,6 +19,8 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { scrollYProgress } = useScroll()
+  const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 })
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16)
@@ -39,9 +43,9 @@ export function Navbar() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 w-full transition-all duration-300',
+        'sticky top-0 z-40 w-full transition-shadow duration-300',
         scrolled
-          ? 'border-b border-slate-200 bg-white shadow-[0_2px_16px_rgba(15,23,42,0.06)]'
+          ? 'border-b border-slate-200 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.07)]'
           : 'border-b border-slate-100 bg-white',
       )}
     >
@@ -49,10 +53,10 @@ export function Navbar() {
         <Link
           to="/"
           onClick={() => handleAnchorClick('/#home')}
-          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal rounded-xl"
+          className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal rounded-xl"
           aria-label="ParkEase Home"
         >
-          <BrandLogo />
+          <BrandLogo className="transition-transform duration-200 group-hover:scale-[1.02]" />
         </Link>
 
         <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
@@ -66,7 +70,7 @@ export function Navbar() {
                   handleAnchorClick(item.href)
                 }
               }}
-              className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/80 hover:text-brand-navy"
+              className="relative rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/90 hover:text-brand-navy"
             >
               {item.label}
             </a>
@@ -80,7 +84,12 @@ export function Navbar() {
               User Login
             </Link>
           </Button>
-          <Button variant="navy" size="sm" asChild className="h-10 px-4 text-sm font-semibold">
+          <Button
+            variant="navy"
+            size="sm"
+            asChild
+            className="h-10 px-4 text-sm font-semibold transition-transform hover:-translate-y-0.5"
+          >
             <Link to="/owner/login">
               <Building2 className="h-4 w-4 text-brand-teal" />
               Owner Login
@@ -99,45 +108,60 @@ export function Navbar() {
         </button>
       </div>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white shadow-card-hover">
-          <div className="container py-5 space-y-4">
-            <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
-              {NAV_LINKS.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  onClick={(e) => {
-                    if (location.pathname === '/') {
-                      e.preventDefault()
-                      handleAnchorClick(item.href)
-                    }
-                  }}
-                  className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-brand-navy"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
+      {/* Subtle Scroll Progress Indicator */}
+      <motion.div
+        style={{ scaleX }}
+        className="h-[2px] w-full origin-left bg-brand-teal/85"
+        aria-hidden="true"
+      />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-100">
-              <Button variant="outline" asChild className="w-full justify-center">
-                <Link to="/user/login">
-                  <User className="h-4 w-4 text-slate-500" />
-                  User Login
-                </Link>
-              </Button>
-              <Button variant="navy" asChild className="w-full justify-center">
-                <Link to="/owner/login">
-                  <Building2 className="h-4 w-4 text-brand-teal" />
-                  Owner Login
-                </Link>
-              </Button>
+      {/* Animated Mobile Navigation Drawer */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+            className="lg:hidden overflow-hidden border-t border-slate-200 bg-white shadow-card-hover"
+          >
+            <div className="container py-5 space-y-4">
+              <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
+                {NAV_LINKS.map((item) => (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    onClick={(e) => {
+                      if (location.pathname === '/') {
+                        e.preventDefault()
+                        handleAnchorClick(item.href)
+                      }
+                    }}
+                    className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-brand-navy"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-100">
+                <Button variant="outline" asChild className="w-full justify-center">
+                  <Link to="/user/login" onClick={() => setMobileOpen(false)}>
+                    <User className="h-4 w-4 text-slate-500" />
+                    User Login
+                  </Link>
+                </Button>
+                <Button variant="navy" asChild className="w-full justify-center">
+                  <Link to="/owner/login" onClick={() => setMobileOpen(false)}>
+                    <Building2 className="h-4 w-4 text-brand-teal" />
+                    Owner Login
+                  </Link>
+                </Button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   )
 }

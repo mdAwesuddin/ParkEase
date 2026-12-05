@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion'
 import {
   Building,
   Clock,
@@ -6,6 +7,11 @@ import {
   ShieldCheck,
   Zap,
 } from 'lucide-react'
+import {
+  Reveal,
+  StaggerContainer,
+  StaggerItem,
+} from '@/components/shared/MotionPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { PLATFORM_FEATURES } from '@/data/mockContent'
 
@@ -13,9 +19,12 @@ const FEATURE_ICONS = [MapPinned, Clock, Zap, Building, Layers, ShieldCheck] as 
 
 export function PlatformFeaturesSection() {
   return (
-    <section id="about-us" className="py-20 lg:py-24 bg-white border-b border-slate-200/70 scroll-mt-20">
+    <section
+      id="about-us"
+      className="py-20 lg:py-24 bg-white border-b border-slate-200/70 scroll-mt-20"
+    >
       <div id="platform-features" className="container space-y-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+        <Reveal className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-7 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">
               About ParkEase &amp; Platform Features
@@ -31,36 +40,47 @@ export function PlatformFeaturesSection() {
               management, and booking workflows.
             </p>
           </div>
-        </div>
+        </Reveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <StaggerContainer
+          staggerDelay={0.07}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
           {PLATFORM_FEATURES.map((feature, idx) => {
             const Icon = FEATURE_ICONS[idx]
             return (
-              <div
-                key={feature.title}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/85 bg-surface-soft p-6 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-card-hover space-y-4"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white border border-slate-200/90 text-brand-navy shadow-sm">
-                      <Icon className="h-5 w-5 text-brand-teal" />
+              <StaggerItem key={feature.title} className="h-full">
+                <motion.div
+                  whileHover={{ y: -6 }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                  className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/85 bg-surface-soft p-6 transition-colors duration-300 hover:border-brand-teal/35 hover:bg-white hover:shadow-card-hover space-y-4"
+                >
+                  {/* Subtle top accent reveal on hover */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-[3px] origin-left scale-x-0 bg-brand-teal transition-transform duration-300 ease-out group-hover:scale-x-100"
+                  />
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white border border-slate-200/90 text-brand-navy shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:border-brand-teal/40">
+                        <Icon className="h-5 w-5 text-brand-teal" />
+                      </div>
+                      <Badge variant="outline">{feature.category}</Badge>
                     </div>
-                    <Badge variant="outline">{feature.category}</Badge>
+                    <div className="space-y-2">
+                      <h3 className="font-heading text-lg font-bold text-brand-navy">
+                        {feature.title}
+                      </h3>
+                      <p className="text-sm text-slate-600 leading-relaxed">
+                        {feature.description}
+                      </p>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <h3 className="font-heading text-lg font-bold text-brand-navy">
-                      {feature.title}
-                    </h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      {feature.description}
-                    </p>
-                  </div>
-                </div>
-              </div>
+                </motion.div>
+              </StaggerItem>
             )
           })}
-        </div>
+        </StaggerContainer>
       </div>
     </section>
   )

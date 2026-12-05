@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   Info,
   ListFilter,
@@ -8,6 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { Reveal } from '@/components/shared/MotionPrimitives'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -63,7 +65,6 @@ export function ListingsExplorer() {
   const quickViewListing =
     allListings.find((item) => item.id === quickViewListingId) ?? null
 
-  // Keep selected listing synchronized when filter results change
   useEffect(() => {
     if (
       filteredListings.length > 0 &&
@@ -110,7 +111,11 @@ export function ListingsExplorer() {
 
     if (filteredListings.length === 0) {
       return (
-        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center space-y-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center space-y-4"
+        >
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
             <SearchX className="h-7 w-7" />
           </div>
@@ -127,26 +132,28 @@ export function ListingsExplorer() {
             <RotateCcw className="h-4 w-4" />
             Reset All Filters
           </Button>
-        </div>
+        </motion.div>
       )
     }
 
     return (
       <div className="space-y-4">
-        {filteredListings.map((listing) => (
-          <ListingCard
-            key={listing.id}
-            listing={listing}
-            isSelected={listing.id === selectedListingId}
-            isHovered={listing.id === hoveredListingId}
-            durationHours={durationHours}
-            onSelect={() => dispatch(setSelectedListingId(listing.id))}
-            onHoverChange={(hovering) =>
-              dispatch(setHoveredListingId(hovering ? listing.id : null))
-            }
-            onInspect={() => dispatch(openQuickView(listing.id))}
-          />
-        ))}
+        <AnimatePresence mode="popLayout">
+          {filteredListings.map((listing) => (
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+              isSelected={listing.id === selectedListingId}
+              isHovered={listing.id === hoveredListingId}
+              durationHours={durationHours}
+              onSelect={() => dispatch(setSelectedListingId(listing.id))}
+              onHoverChange={(hovering) =>
+                dispatch(setHoveredListingId(hovering ? listing.id : null))
+              }
+              onInspect={() => dispatch(openQuickView(listing.id))}
+            />
+          ))}
+        </AnimatePresence>
       </div>
     )
   }
@@ -154,8 +161,7 @@ export function ListingsExplorer() {
   return (
     <section id="find-parking" className="py-12 lg:py-16 scroll-mt-20">
       <div className="container space-y-6">
-        {/* Section Header + Demo Data Notice */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-teal">
@@ -190,10 +196,13 @@ export function ListingsExplorer() {
               </SelectContent>
             </Select>
           </div>
-        </div>
+        </Reveal>
 
         {/* Amenity Filter Pills Row */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm">
+        <Reveal
+          delay={0.05}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 pr-1 text-xs font-semibold text-slate-500">
               <SlidersHorizontal className="h-3.5 w-3.5 text-brand-teal" />
@@ -202,20 +211,22 @@ export function ListingsExplorer() {
             {AMENITY_FILTER_KEYS.map((key) => {
               const active = search.amenityFilters.includes(key)
               return (
-                <button
+                <motion.button
                   key={key}
                   type="button"
+                  whileTap={{ scale: 0.94 }}
+                  whileHover={{ y: -1 }}
                   onClick={() => dispatch(toggleAmenityFilter(key))}
                   aria-pressed={active}
                   className={cn(
-                    'rounded-full border px-3 py-1.5 text-xs font-semibold transition-all',
+                    'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
                     active
                       ? 'border-brand-teal bg-brand-teal text-white shadow-sm'
                       : 'border-slate-200 bg-surface-soft text-slate-700 hover:border-slate-300 hover:bg-white',
                   )}
                 >
                   {AMENITY_META[key].shortLabel}
-                </button>
+                </motion.button>
               )
             })}
           </div>
@@ -236,7 +247,7 @@ export function ListingsExplorer() {
               </button>
             )}
           </div>
-        </div>
+        </Reveal>
 
         {/* Mobile / Tablet Tabs Switcher */}
         <div className="lg:hidden">
@@ -267,7 +278,7 @@ export function ListingsExplorer() {
           </Tabs>
         </div>
 
-        {/* Desktop Split Marketplace Grid (Cards + Sticky Interactive Map) */}
+        {/* Desktop Split Marketplace Grid */}
         <div className="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7">{renderListingsColumn()}</div>
           <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-3">
@@ -292,7 +303,6 @@ export function ListingsExplorer() {
         </div>
       </div>
 
-      {/* Quick View Modal */}
       <ListingDetailModal
         listing={quickViewListing}
         durationHours={durationHours}

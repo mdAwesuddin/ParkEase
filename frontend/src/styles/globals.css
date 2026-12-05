@@ -45,9 +45,53 @@
   }
 }
 
+@keyframes route-flow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes marker-ripple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes slow-ken-burns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-0.6%, -0.4%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
 @layer utilities {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  .animate-route-flow {
+    animation: route-flow 2.8s linear infinite;
+  }
+
+  .animate-marker-ripple {
+    animation: marker-ripple 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .animate-hero-drift {
+    animation: slow-ken-burns 26s ease-in-out infinite;
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -57,5 +101,13 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-route-flow,
+  .animate-marker-ripple,
+  .animate-hero-drift {
+    animation: none !important;
   }
 }

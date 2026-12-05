@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowUpRight,
   Footprints,
@@ -7,6 +8,7 @@ import {
   Plus,
   Zap,
 } from 'lucide-react'
+import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -106,8 +108,9 @@ export function StylizedCityMap({
         </div>
 
         <div className="pointer-events-auto flex flex-col gap-1.5 rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 shadow-sm backdrop-blur-sm">
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.9 }}
             onClick={() => handleZoomChange(0.25)}
             disabled={zoom >= MAX_ZOOM}
             className="flex h-8 w-8 items-center justify-center rounded-xl text-brand-navy transition-colors hover:bg-slate-100 disabled:opacity-35"
@@ -115,9 +118,10 @@ export function StylizedCityMap({
             title="Zoom in"
           >
             <Plus className="h-4 w-4" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.9 }}
             onClick={() => handleZoomChange(-0.25)}
             disabled={zoom <= MIN_ZOOM}
             className="flex h-8 w-8 items-center justify-center rounded-xl text-brand-navy transition-colors hover:bg-slate-100 disabled:opacity-35"
@@ -125,17 +129,18 @@ export function StylizedCityMap({
             title="Zoom out"
           >
             <Minus className="h-4 w-4" />
-          </button>
+          </motion.button>
           <div className="h-px bg-slate-200 mx-1" />
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.9 }}
             onClick={handleResetView}
             className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-teal"
             aria-label="Reset map view"
             title="Reset zoom and position"
           >
             <LocateFixed className="h-4 w-4" />
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -155,7 +160,7 @@ export function StylizedCityMap({
           className="relative h-full w-full origin-center transition-transform duration-200 ease-out"
           style={{
             transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-            transitionDuration: isDragging ? '0ms' : '220ms',
+            transitionDuration: isDragging ? '0ms' : '240ms',
           }}
         >
           {/* Bespoke Stylized Cartography SVG */}
@@ -165,10 +170,9 @@ export function StylizedCityMap({
             className="h-full w-full"
             aria-hidden="true"
           >
-            {/* Base Land Canvas */}
             <rect width="800" height="640" fill="#F1F5F9" />
 
-            {/* Waterfront Bay Inlet (Northeast) */}
+            {/* Waterfront Bay Inlet */}
             <path
               d="M 540 0 C 590 60, 625 95, 675 135 C 720 170, 755 210, 800 265 L 800 0 Z"
               fill="#D6E6F2"
@@ -180,7 +184,7 @@ export function StylizedCityMap({
               strokeWidth="3"
             />
 
-            {/* Urban Parks & Green Corridors */}
+            {/* Urban Parks */}
             <path
               d="M 90 120 Q 150 95, 210 135 Q 230 190, 170 215 Q 105 210, 90 120 Z"
               fill="#DFECE4"
@@ -221,18 +225,42 @@ export function StylizedCityMap({
               <path d="M 415 -20 C 425 180, 415 360, 465 660" />
               <path d="M 160 660 C 210 470, 290 365, 575 170" />
             </g>
-            <g fill="none" stroke="#DCE4EE" strokeWidth="1.5" strokeDasharray="6 6">
+            {/* Subtle Animated Route Flow Overlay */}
+            <g
+              fill="none"
+              stroke="#0D9488"
+              strokeOpacity="0.32"
+              strokeWidth="2"
+              strokeDasharray="6 12"
+              className="animate-route-flow"
+            >
               <path d="M -20 275 C 180 265, 360 255, 530 270 C 640 280, 725 310, 820 355" />
               <path d="M 415 -20 C 425 180, 415 360, 465 660" />
             </g>
 
-            {/* Airport Runway Accent (Southeast) */}
+            {/* Airport Runway Accent */}
             <g opacity="0.55">
-              <line x1="620" y1="560" x2="755" y2="490" stroke="#CBD5E1" strokeWidth="10" strokeLinecap="round" />
-              <line x1="620" y1="560" x2="755" y2="490" stroke="#FFFFFF" strokeWidth="1.5" strokeDasharray="8 6" />
+              <line
+                x1="620"
+                y1="560"
+                x2="755"
+                y2="490"
+                stroke="#CBD5E1"
+                strokeWidth="10"
+                strokeLinecap="round"
+              />
+              <line
+                x1="620"
+                y1="560"
+                x2="755"
+                y2="490"
+                stroke="#FFFFFF"
+                strokeWidth="1.5"
+                strokeDasharray="8 6"
+              />
             </g>
 
-            {/* Subtle District Labels */}
+            {/* District Labels */}
             <g
               fill="#64748B"
               fontFamily="Plus Jakarta Sans, Inter, sans-serif"
@@ -249,96 +277,126 @@ export function StylizedCityMap({
             </g>
           </svg>
 
-          {/* Interactive Price-Pill Markers */}
+          {/* Interactive Price-Pill Markers with Spring Physics & Active Ripple */}
           {listings.map((listing) => {
             const isSelected = listing.id === selectedListing?.id
             const isHovered = listing.id === hoveredId
             const hasEv = listing.amenities.includes('ev_charging')
 
             return (
-              <button
+              <div
                 key={listing.id}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onSelect(listing.id)
-                }}
-                onMouseEnter={() => onHover(listing.id)}
-                onMouseLeave={() => onHover(null)}
                 style={{
                   left: `${listing.mapPos.x}%`,
                   top: `${listing.mapPos.y}%`,
                 }}
-                aria-label={`${listing.name}, sample rate ${formatCurrency(listing.hourlyRate)} per hour`}
-                aria-pressed={isSelected}
                 className={cn(
-                  'absolute -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold tabular-nums shadow-pin transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal',
-                  isSelected
-                    ? 'z-30 scale-110 bg-brand-teal text-white ring-4 ring-brand-teal/25'
-                    : isHovered
-                      ? 'z-20 scale-105 bg-brand-navy text-white'
-                      : 'z-10 bg-white text-brand-navy border border-slate-200/90 hover:bg-brand-navy hover:text-white',
+                  'absolute -translate-x-1/2 -translate-y-1/2',
+                  isSelected ? 'z-30' : isHovered ? 'z-20' : 'z-10',
                 )}
               >
-                {hasEv && (
-                  <Zap
-                    className={cn(
-                      'h-3 w-3 shrink-0',
-                      isSelected ? 'text-teal-100' : 'text-brand-teal',
-                    )}
+                {isSelected && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-full bg-brand-teal/35 animate-marker-ripple"
                   />
                 )}
-                <span>{formatCurrency(listing.hourlyRate)}/hr</span>
-              </button>
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.12 }}
+                  whileTap={{ scale: 0.94 }}
+                  animate={{ scale: isSelected ? 1.1 : isHovered ? 1.06 : 1 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 24 }}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onSelect(listing.id)
+                  }}
+                  onMouseEnter={() => onHover(listing.id)}
+                  onMouseLeave={() => onHover(null)}
+                  aria-label={`${listing.name}, sample rate ${formatCurrency(listing.hourlyRate)} per hour`}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'relative inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold tabular-nums shadow-pin transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal',
+                    isSelected
+                      ? 'bg-brand-teal text-white ring-4 ring-brand-teal/25'
+                      : isHovered
+                        ? 'bg-brand-navy text-white'
+                        : 'bg-white text-brand-navy border border-slate-200/90 hover:bg-brand-navy hover:text-white',
+                  )}
+                >
+                  {hasEv && (
+                    <Zap
+                      className={cn(
+                        'h-3 w-3 shrink-0',
+                        isSelected ? 'text-teal-100' : 'text-brand-teal',
+                      )}
+                    />
+                  )}
+                  <span>{formatCurrency(listing.hourlyRate)}/hr</span>
+                </motion.button>
+              </div>
             )
           })}
         </div>
       </div>
 
-      {/* Bottom Selected Listing Synchronized Card */}
-      {selectedListing && (
-        <div className="pointer-events-none absolute bottom-4 left-4 right-4 z-20 flex flex-col gap-2">
-          <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white/97 p-3 shadow-card-hover backdrop-blur-md">
-            <img
-              src={selectedListing.image}
-              alt={selectedListing.name}
-              className="h-24 sm:h-20 w-full sm:w-28 shrink-0 rounded-xl object-cover"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-2">
-                <Badge variant="teal" className="text-[10px] py-0">
-                  Sample Space
-                </Badge>
-                <span className="truncate text-[11px] font-medium text-slate-500">
-                  {selectedListing.districtName}
-                </span>
+      {/* Animated Bottom Synchronized Listing Card */}
+      <AnimatePresence mode="wait">
+        {selectedListing && (
+          <motion.div
+            key={selectedListing.id}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+            className="pointer-events-none absolute bottom-4 left-4 right-4 z-20 flex flex-col gap-2"
+          >
+            <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white/97 p-3 shadow-card-hover backdrop-blur-md">
+              <img
+                src={selectedListing.image}
+                alt={selectedListing.name}
+                className="h-24 sm:h-20 w-full sm:w-28 shrink-0 rounded-xl object-cover"
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2">
+                  <Badge variant="teal" className="text-[10px] py-0">
+                    Sample Space
+                  </Badge>
+                  <span className="truncate text-[11px] font-medium text-slate-500">
+                    {selectedListing.districtName}
+                  </span>
+                </div>
+                <h4 className="truncate font-heading text-sm font-bold text-brand-navy">
+                  {selectedListing.name}
+                </h4>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <Footprints className="h-3.5 w-3.5 text-brand-teal" />
+                    {selectedListing.walkingMinutes} min walk
+                  </span>
+                  <span className="tabular-nums font-semibold text-brand-navy">
+                    Est.{' '}
+                    {formatCurrency(
+                      estimateStayCost(selectedListing.hourlyRate, selectedListing.dailyMax),
+                    )}{' '}
+                    for {durationHours}h
+                  </span>
+                </div>
               </div>
-              <h4 className="truncate font-heading text-sm font-bold text-brand-navy">
-                {selectedListing.name}
-              </h4>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1">
-                  <Footprints className="h-3.5 w-3.5 text-brand-teal" />
-                  {selectedListing.walkingMinutes} min walk
-                </span>
-                <span className="tabular-nums font-semibold text-brand-navy">
-                  Est. {formatCurrency(estimateStayCost(selectedListing.hourlyRate, selectedListing.dailyMax))} for {durationHours}h
-                </span>
-              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="navy"
+                onClick={() => onInspect(selectedListing.id)}
+                className="group shrink-0"
+              >
+                Details
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Button>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="navy"
-              onClick={() => onInspect(selectedListing.id)}
-              className="shrink-0"
-            >
-              Details
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
