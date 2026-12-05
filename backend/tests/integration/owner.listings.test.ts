@@ -282,4 +282,28 @@ describe('Phase 3 integration – Owner Parking Listings, Images & Resubmission'
     expect(edited.body.data.listing.approvalHistory[0].previousStatus).toBe('APPROVED')
     expect(edited.body.data.listing.approvalHistory[0].newStatus).toBe('PENDING_REVIEW')
   })
+
+  it('accepts unconstrained latitude, longitude, entranceLatitude, and entranceLongitude values', async () => {
+    const emailProvider = new InMemoryEmailProvider()
+    const storage = new LocalDiskStorageProvider(uploadDir, '/uploads')
+    const { app } = createTestHarness({ prisma, emailProvider, mediaStorage: storage })
+    const owner = await authenticateViaOtp(app, emailProvider, 'coords-owner@parkease.local', 'OWNER')
+
+    const created = await request(app)
+      .post('/api/v1/owners/parking-listings')
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({
+        ...SAMPLE_LISTING_PAYLOAD,
+        latitude: 120.5,
+        longitude: -282.35,
+        entranceLatitude: -105.25,
+        entranceLongitude: 437.64,
+      })
+      .expect(201)
+
+    expect(created.body.data.listing.latitude).toBeCloseTo(120.5, 5)
+    expect(created.body.data.listing.longitude).toBeCloseTo(-282.35, 5)
+    expect(created.body.data.listing.entranceLatitude).toBeCloseTo(-105.25, 5)
+    expect(created.body.data.listing.entranceLongitude).toBeCloseTo(437.64, 5)
+  })
 })

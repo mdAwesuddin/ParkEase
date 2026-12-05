@@ -10,8 +10,8 @@ const geocodeQuerySchema = z.object({
 
 const detailCoordsSchema = z
   .object({
-    lat: z.coerce.number().min(-90).max(90).optional(),
-    lng: z.coerce.number().min(-180).max(180).optional(),
+    lat: z.coerce.number().optional(),
+    lng: z.coerce.number().optional(),
   })
   .superRefine((val, ctx) => {
     if ((val.lat !== undefined) !== (val.lng !== undefined)) {

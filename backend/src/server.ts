@@ -2,12 +2,20 @@ import http from 'node:http'
 import { createAppWithServices } from './app.js'
 import { env } from './config/env.js'
 import { prisma } from './config/prisma.js'
+import { seedParkingAmenities } from './modules/parking/amenities.catalog.js'
 import { logger } from './utils/logger.js'
 
 const { app, bookingService, realtimeService } = createAppWithServices({ config: env, prisma })
 
 const httpServer = http.createServer(app)
 realtimeService.attach(httpServer)
+
+// Ensure built-in structured amenities exist even on freshly migrated databases
+seedParkingAmenities(prisma).catch((error) => {
+  logger.error('Failed to ensure default parking amenities on startup', {
+    errorMessage: error instanceof Error ? error.message : 'Unknown error',
+  })
+})
 
 // Periodic reservation-hold expiration sweeper (unref'd so clean shutdown is never blocked)
 const holdSweepTimer = setInterval(() => {

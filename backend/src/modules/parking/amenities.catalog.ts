@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma, PrismaClient } from '@prisma/client'
 
 export interface AmenitySeedDefinition {
   code: string
@@ -81,7 +81,9 @@ export const PARKING_AMENITY_CATALOG: readonly AmenitySeedDefinition[] = [
   },
 ] as const
 
-export async function seedParkingAmenities(prisma: PrismaClient): Promise<number> {
+export async function seedParkingAmenities(
+  prisma: PrismaClient | Prisma.TransactionClient,
+): Promise<number> {
   for (const amenity of PARKING_AMENITY_CATALOG) {
     await prisma.parkingAmenity.upsert({
       where: { code: amenity.code },

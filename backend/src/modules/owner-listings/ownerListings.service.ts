@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { AppError } from '../../utils/AppError.js'
 import type { MediaStorageProvider } from '../media/media.storage.js'
 import { validateUploadedImageBuffer } from '../media/media.upload.js'
+import { PARKING_AMENITY_CATALOG, seedParkingAmenities } from '../parking/amenities.catalog.js'
 import {
   LISTING_FULL_INCLUDE,
   createListingSchema,
@@ -28,13 +29,26 @@ function buildUniqueSlug(title: string): string {
   return `${base || 'parking'}-${suffix}`
 }
 
+const BUILTIN_AMENITY_CODES = new Set(PARKING_AMENITY_CATALOG.map((a) => a.code))
+
 async function resolveAmenityIds(tx: Prisma.TransactionClient, codes: string[]): Promise<string[]> {
   if (codes.length === 0) return []
   const uniqueCodes = [...new Set(codes.map((c) => c.trim().toUpperCase()))]
-  const found = await tx.parkingAmenity.findMany({
+  let found = await tx.parkingAmenity.findMany({
     where: { code: { in: uniqueCodes } },
     select: { id: true, code: true },
   })
+  if (found.length !== uniqueCodes.length) {
+    const foundSet = new Set(found.map((a) => a.code))
+    const missing = uniqueCodes.filter((c) => !foundSet.has(c))
+    if (missing.some((code) => BUILTIN_AMENITY_CODES.has(code))) {
+      await seedParkingAmenities(tx)
+      found = await tx.parkingAmenity.findMany({
+        where: { code: { in: uniqueCodes } },
+        select: { id: true, code: true },
+      })
+    }
+  }
   if (found.length !== uniqueCodes.length) {
     const foundSet = new Set(found.map((a) => a.code))
     const missing = uniqueCodes.filter((c) => !foundSet.has(c))

@@ -2,6 +2,7 @@ import { AccountStatus, ListingStatus, Prisma, type PrismaClient } from '@prisma
 import type { z } from 'zod'
 import { AppError } from '../../utils/AppError.js'
 import type { GeocodingProvider, GeocodingResult } from '../geocoding/geocoding.provider.js'
+import { seedParkingAmenities } from './amenities.catalog.js'
 import {
   LISTING_FULL_INCLUDE,
   isUuid,
@@ -28,9 +29,15 @@ export class ParkingDiscoveryService {
   }
 
   async listAmenities() {
-    const amenities = await this.prisma.parkingAmenity.findMany({
+    let amenities = await this.prisma.parkingAmenity.findMany({
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
     })
+    if (amenities.length === 0) {
+      await seedParkingAmenities(this.prisma)
+      amenities = await this.prisma.parkingAmenity.findMany({
+        orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      })
+    }
     return amenities.map((a) => ({
       id: a.id,
       code: a.code,

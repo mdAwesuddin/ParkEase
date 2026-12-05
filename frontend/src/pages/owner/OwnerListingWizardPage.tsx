@@ -153,7 +153,12 @@ interface WizardFormProps {
 
 function ListingWizardForm({ initialListing }: WizardFormProps) {
   const navigate = useNavigate()
-  const { data: amenitiesData } = useGetAmenitiesQuery()
+  const {
+    data: amenitiesData,
+    isLoading: isLoadingAmenities,
+    isError: isAmenitiesError,
+    refetch: refetchAmenities,
+  } = useGetAmenitiesQuery()
   const availableAmenities = amenitiesData?.amenities ?? []
 
   const [savedListingId, setSavedListingId] = useState<string | null>(initialListing?.id ?? null)
@@ -266,12 +271,12 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
       setErrorMessage('Street address, city, state, and postal code are required.')
       return null
     }
-    if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
-      setErrorMessage('Latitude must be a valid number between -90 and 90.')
+    if (!Number.isFinite(parsedLat)) {
+      setErrorMessage('Latitude must be a valid number.')
       return null
     }
-    if (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180) {
-      setErrorMessage('Longitude must be a valid number between -180 and 180.')
+    if (!Number.isFinite(parsedLng)) {
+      setErrorMessage('Longitude must be a valid number.')
       return null
     }
 
@@ -1235,28 +1240,49 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {availableAmenities.map((amenity) => {
-                  const selected = selectedAmenities.includes(amenity.code)
-                  return (
-                    <button
-                      key={amenity.code}
-                      type="button"
-                      onClick={() => toggleAmenity(amenity.code)}
-                      className={`rounded-2xl border p-3.5 text-left transition-colors ${
-                        selected
-                          ? 'border-brand-teal bg-brand-teal-soft/50 text-brand-navy'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                      }`}
-                    >
-                      <p className="text-sm font-bold">{amenity.name}</p>
-                      {amenity.description && (
-                        <p className="mt-0.5 text-xs text-slate-500">{amenity.description}</p>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+              {isLoadingAmenities ? (
+                <p className="text-sm text-slate-500">Loading available amenities...</p>
+              ) : isAmenitiesError ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <span>Could not load amenities from the server.</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void refetchAmenities()}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              ) : availableAmenities.length === 0 ? (
+                <p className="text-sm text-slate-500">
+                  No amenities found yet. Restart the backend or run database seeding to populate
+                  default amenities.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {availableAmenities.map((amenity) => {
+                    const selected = selectedAmenities.includes(amenity.code)
+                    return (
+                      <button
+                        key={amenity.code}
+                        type="button"
+                        onClick={() => toggleAmenity(amenity.code)}
+                        className={`rounded-2xl border p-3.5 text-left transition-colors ${
+                          selected
+                            ? 'border-brand-teal bg-brand-teal-soft/50 text-brand-navy'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <p className="text-sm font-bold">{amenity.name}</p>
+                        {amenity.description && (
+                          <p className="mt-0.5 text-xs text-slate-500">{amenity.description}</p>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
 

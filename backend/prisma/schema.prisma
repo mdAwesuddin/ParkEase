@@ -186,10 +186,10 @@ model ParkingListing {
   state                String                                  @db.VarChar(120)
   country              String                                  @db.VarChar(100)
   postalCode           String                                  @map("postal_code") @db.VarChar(24)
-  latitude             Decimal                                 @db.Decimal(9, 6)
-  longitude            Decimal                                 @db.Decimal(9, 6)
-  entranceLatitude     Decimal?                                @map("entrance_latitude") @db.Decimal(9, 6)
-  entranceLongitude    Decimal?                                @map("entrance_longitude") @db.Decimal(9, 6)
+  latitude             Decimal                                 @db.Decimal(12, 6)
+  longitude            Decimal                                 @db.Decimal(12, 6)
+  entranceLatitude     Decimal?                                @map("entrance_latitude") @db.Decimal(12, 6)
+  entranceLongitude    Decimal?                                @map("entrance_longitude") @db.Decimal(12, 6)
   entranceInstructions String?                                 @map("entrance_instructions") @db.Text
   location             Unsupported("geography(Point, 4326)")?
   entranceLocation     Unsupported("geography(Point, 4326)")?  @map("entrance_location")
