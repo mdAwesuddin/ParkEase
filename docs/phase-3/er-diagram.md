@@ -1,128 +1,117 @@
-# ParkEase Phase 3 — Entity-Relationship Diagram & Listing Lifecycle
+# ParkEase – Phase 3 Entity-Relationship Diagram
 
-## 1. Complete Phase 2 + Phase 3 ER Diagram
+The diagram below reflects the implemented PostgreSQL + PostGIS schema across Phases 2 and 3.
 
 ```mermaid
 erDiagram
-    User {
-        uuid id PK
-        varchar normalized_email UK
-        AccountStatus account_status
-    }
+  USER ||--o{ USER_ROLE : has
+  USER ||--o| CUSTOMER_PROFILE : has
+  USER ||--o| OWNER_PROFILE : has
+  USER ||--o{ REFRESH_TOKEN : owns
+  USER ||--o{ PARKING_LISTING : owns
+  USER ||--o{ LISTING_APPROVAL_HISTORY : acts_as
 
-    OwnerProfile {
-        uuid id PK
-        uuid user_id FK, UK
-        varchar business_name
-        OwnerVerificationStatus owner_verification_status
-    }
+  PARKING_LISTING ||--o{ PARKING_CAPACITY : defines
+  PARKING_LISTING ||--o{ PARKING_IMAGE : displays
+  PARKING_LISTING ||--o{ LISTING_AMENITY : offers
+  PARKING_AMENITY ||--o{ LISTING_AMENITY : linked_to
+  PARKING_LISTING ||--o{ PARKING_OPERATING_HOURS : operates
+  PARKING_LISTING ||--o{ PARKING_PRICING : charges
+  PARKING_LISTING ||--o{ LISTING_APPROVAL_HISTORY : audited_by
 
-    ParkingListing {
-        uuid id PK
-        uuid owner_profile_id FK
-        varchar title
-        varchar slug UK
-        FacilityType facility_type
-        varchar address_line1
-        varchar neighborhood
-        varchar city
-        double latitude
-        double longitude
-        double entrance_latitude
-        double entrance_longitude
-        geography location
-        geography entrance_location
-        int clearance_height_cm
-        ListingStatus status
-        boolean is_24_hours
-        timestamptz created_at
-        timestamptz updated_at
-    }
+  USER {
+    uuid id PK
+    varchar normalized_email UK
+    enum account_status
+  }
 
-    ParkingCapacity {
-        uuid id PK
-        uuid listing_id FK
-        VehicleType vehicle_type
-        int total_spaces
-        int max_clearance_cm
-        int ev_charger_count
-    }
+  PARKING_LISTING {
+    uuid id PK
+    uuid owner_id FK
+    varchar title
+    varchar slug UK
+    enum category
+    varchar address_line1
+    varchar city
+    varchar state
+    varchar postal_code
+    decimal latitude
+    decimal longitude
+    decimal entrance_latitude
+    decimal entrance_longitude
+    geography location "GiST indexed"
+    geography entrance_location "GiST indexed"
+    varchar contact_phone "Private"
+    varchar contact_email "Private"
+    enum status
+    text rejection_reason
+    timestamp submitted_at
+    timestamp published_at
+  }
 
-    ParkingImage {
-        uuid id PK
-        uuid listing_id FK
-        varchar storage_key UK
-        varchar url
-        int sort_order
-        boolean is_primary
-        varchar mime_type
-        int size_bytes
-    }
+  PARKING_CAPACITY {
+    uuid id PK
+    uuid listing_id FK
+    enum vehicle_type
+    int total_capacity
+    int max_height_cm
+  }
 
-    ParkingAmenity {
-        uuid id PK
-        uuid listing_id FK
-        AmenityCode amenity
-    }
+  PARKING_IMAGE {
+    uuid id PK
+    uuid listing_id FK
+    varchar storage_key UK
+    varchar public_url
+    varchar mime_type
+    int file_size_bytes
+    boolean is_primary
+    int sort_order
+  }
 
-    ParkingOperatingHours {
-        uuid id PK
-        uuid listing_id FK
-        smallint day_of_week
-        boolean is_closed
-        varchar open_time
-        varchar close_time
-    }
+  PARKING_AMENITY {
+    uuid id PK
+    varchar code UK
+    varchar name
+    varchar category
+    varchar icon_key
+  }
 
-    ParkingPricing {
-        uuid id PK
-        uuid listing_id FK
-        VehicleType vehicle_type
-        int hourly_rate_cents
-        int daily_max_cents
-        char currency
-        boolean is_active
-    }
+  LISTING_AMENITY {
+    uuid id PK
+    uuid listing_id FK
+    uuid amenity_id FK
+  }
 
-    ListingApproval {
-        uuid id PK
-        uuid listing_id FK
-        uuid actor_user_id FK
-        ApprovalAction action
-        ListingStatus from_status
-        ListingStatus to_status
-        text reason
-        timestamptz created_at
-    }
+  PARKING_OPERATING_HOURS {
+    uuid id PK
+    uuid listing_id FK
+    int day_of_week
+    boolean is_closed
+    boolean is_24_hours
+    varchar open_time
+    varchar close_time
+    boolean is_overnight
+  }
 
-    User ||--o| OwnerProfile : "owns profile"
-    OwnerProfile ||--o{ ParkingListing : "publishes listings"
-    ParkingListing ||--|{ ParkingCapacity : "vehicle-class capacity"
-    ParkingListing ||--o{ ParkingImage : "has up to 8 images"
-    ParkingListing ||--o{ ParkingAmenity : "has amenities"
-    ParkingListing ||--o{ ParkingOperatingHours : "weekly schedule"
-    ParkingListing ||--|{ ParkingPricing : "pricing rules"
-    ParkingListing ||--o{ ListingApproval : "moderation history"
-    User ||--o{ ListingApproval : "actor (owner or admin)"
+  PARKING_PRICING {
+    uuid id PK
+    uuid listing_id FK
+    enum vehicle_type "Nullable default"
+    decimal hourly_rate
+    decimal daily_rate
+    decimal overnight_rate
+    int min_duration_minutes
+    decimal additional_charges
+    varchar currency
+  }
+
+  LISTING_APPROVAL_HISTORY {
+    uuid id PK
+    uuid listing_id FK
+    uuid actor_user_id FK
+    enum previous_status
+    enum new_status
+    text reason
+    timestamp created_at
+  }
 ```
-
----
-
-## 2. Listing Verification & Moderation State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> DRAFT : Owner creates listing
-    DRAFT --> PENDING_REVIEW : Owner submits complete listing
-    PENDING_REVIEW --> APPROVED : Admin approves listing
-    PENDING_REVIEW --> REJECTED : Admin rejects with reason
-    REJECTED --> PENDING_REVIEW : Owner edits & resubmits
-    APPROVED --> SUSPENDED : Admin suspends listing
-    SUSPENDED --> APPROVED : Admin reinstates listing
-    APPROVED --> PENDING_REVIEW : Owner edits core location or capacity
-```
-
-### Key Integrity Rules
-- **Visibility Rule:** Only listings in `APPROVED` status (whose parent `OwnerProfile` is also `APPROVED` and `User` is `ACTIVE`) are returned by public customer search and detail endpoints.
-- **Re-Review Guard:** Editing critical fields on an `APPROVED` listing (coordinates, address, or capacity) moves it back to `PENDING_REVIEW` so unverified changes cannot bypass moderation; minor cosmetic updates (e.g., description typo) can be configured per business policy.
-- **Immutable Audit Trail:** Every state transition writes an append-only row in `listing_approvals` capturing `actor_user_id`, `action`, `from_status`, `to_status`, `reason`, and timestamp.

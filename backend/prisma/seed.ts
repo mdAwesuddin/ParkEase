@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { AccountStatus, PrismaClient, Role } from '@prisma/client'
+import { seedParkingAmenities } from '../src/modules/parking/amenities.catalog.js'
 
 const prisma = new PrismaClient()
 
@@ -35,7 +36,10 @@ async function seed() {
     },
   })
 
+  const amenityCount = await seedParkingAmenities(prisma)
+
   console.log(`[seed] Pre-provisioned ADMIN account ready: ${adminUser.normalizedEmail}`)
+  console.log(`[seed] Structured parking amenities ready: ${amenityCount} items`)
 }
 
 seed()

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { CheckCircle2, Loader2, LogOut, ShieldCheck } from 'lucide-react'
+import { Building2, CheckCircle2, Loader2, LogOut, ShieldCheck } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import { Badge } from '@/components/ui/badge'
@@ -46,27 +46,34 @@ export function AdminPortalPage() {
         </div>
       </header>
 
-      <main className="container py-12 max-w-3xl space-y-6">
-        <div className="space-y-1.5">
-          <Badge variant="teal">Phase 2 RBAC Verification Screen</Badge>
-          <h1 className="font-heading text-3xl font-extrabold text-brand-navy">
-            Admin Authorization Verified
-          </h1>
-          <p className="text-sm text-slate-600">
-            This minimal screen confirms backend <code>ADMIN</code> role enforcement. Full admin
-            management tools will be implemented in a later phase.
-          </p>
+      <main className="container py-12 max-w-4xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <Badge variant="teal">Protected Admin Console</Badge>
+            <h1 className="font-heading text-3xl font-extrabold text-brand-navy">
+              ParkEase Administration Portal
+            </h1>
+            <p className="text-sm text-slate-600">
+              Live database <code>ADMIN</code> role verified. Review submitted parking listings and
+              manage marketplace trust.
+            </p>
+          </div>
+
+          <Button asChild>
+            <Link to="/admin/listings">
+              <Building2 className="h-4 w-4" />
+              Moderate Parking Listings
+            </Link>
+          </Button>
         </div>
 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-brand-teal" />
-              Backend RBAC Check (`GET /api/v1/admin/overview`)
+              Platform Moderation Overview
             </CardTitle>
-            <CardDescription>
-              Authenticated administrator: {user?.email}
-            </CardDescription>
+            <CardDescription>Authenticated administrator: {user?.email}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {isLoading ? (
@@ -84,7 +91,7 @@ export function AdminPortalPage() {
                   <CheckCircle2 className="h-4 w-4 text-brand-teal" />
                   Backend live DB role check passed ({data.roles.join(', ')})
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       Registered Users
@@ -99,6 +106,22 @@ export function AdminPortalPage() {
                     </p>
                     <p className="mt-1 font-heading text-2xl font-extrabold text-brand-amber tabular-nums">
                       {data.summary.pendingOwnerReviews}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Pending Listings
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-amber tabular-nums">
+                      {data.summary.pendingListingReviews ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Approved Live Listings
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-teal tabular-nums">
+                      {data.summary.approvedListings ?? 0}
                     </p>
                   </div>
                 </div>

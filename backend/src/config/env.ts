@@ -35,6 +35,15 @@ const envSchema = z.object({
   MAIL_PASSWORD: z.string().optional().default(''),
   MAIL_FROM: z.string().default('ParkEase <noreply@parkease.local>'),
   MAILPIT_WEB_URL: z.string().optional().default('http://localhost:8025'),
+
+  // Phase 3: Media uploads, geocoding, and public discovery rate limiting
+  UPLOAD_DIR: z.string().default('uploads'),
+  MAX_IMAGE_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  MAX_IMAGES_PER_LISTING: z.coerce.number().int().min(1).max(20).default(8),
+  GEOCODER_PROVIDER: z.enum(['nominatim', 'disabled']).default('nominatim'),
+  NOMINATIM_BASE_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
+  NOMINATIM_USER_AGENT: z.string().default('ParkEase-Discovery/1.0 (+https://parkease.local)'),
+  RATE_LIMIT_SEARCH_MAX: z.coerce.number().int().positive().default(120),
 })
 
 export type AppEnv = z.infer<typeof envSchema>

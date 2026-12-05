@@ -45,6 +45,8 @@ model User {
   customerProfile CustomerProfile?
   ownerProfile    OwnerProfile?
   refreshTokens   RefreshToken[]
+  parkingListings ParkingListing[]
+  approvalActions ListingApprovalHistory[]
 
   @@index([email])
   @@index([accountStatus])
@@ -133,3 +135,203 @@ model RefreshToken {
   @@index([expiresAt])
   @@map("refresh_tokens")
 }
+
+// ============================================================================
+// PHASE 3 – PARKING LISTINGS, DISCOVERY & MODERATION
+// ============================================================================
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ParkingCategory {
+  COVERED_GARAGE
+  OPEN_LOT
+  BASEMENT
+  VALET_HUB
+  EV_HUB
+  MULTI_LEVEL
+  RESIDENTIAL_DRIVEWAY
+  COMMERCIAL_PLAZA
+}
+
+enum VehicleType {
+  TWO_WHEELER
+  HATCHBACK
+  SEDAN
+  SUV
+  EV
+  COMMERCIAL
+}
+
+model ParkingListing {
+  id                   String                                  @id @default(uuid()) @db.Uuid
+  ownerId              String                                  @map("owner_id") @db.Uuid
+  title                String                                  @db.VarChar(180)
+  slug                 String                                  @unique @db.VarChar(220)
+  description          String                                  @db.Text
+  category             ParkingCategory
+  addressLine1         String                                  @map("address_line1") @db.VarChar(240)
+  addressLine2         String?                                 @map("address_line2") @db.VarChar(240)
+  landmark             String?                                 @db.VarChar(180)
+  city                 String                                  @db.VarChar(120)
+  state                String                                  @db.VarChar(120)
+  country              String                                  @db.VarChar(100)
+  postalCode           String                                  @map("postal_code") @db.VarChar(24)
+  latitude             Decimal                                 @db.Decimal(9, 6)
+  longitude            Decimal                                 @db.Decimal(9, 6)
+  entranceLatitude     Decimal?                                @map("entrance_latitude") @db.Decimal(9, 6)
+  entranceLongitude    Decimal?                                @map("entrance_longitude") @db.Decimal(9, 6)
+  entranceInstructions String?                                 @map("entrance_instructions") @db.Text
+  location             Unsupported("geography(Point, 4326)")?
+  entranceLocation     Unsupported("geography(Point, 4326)")?  @map("entrance_location")
+  contactName          String?                                 @map("contact_name") @db.VarChar(120)
+  contactPhone         String?                                 @map("contact_phone") @db.VarChar(32)
+  contactEmail         String?                                 @map("contact_email") @db.VarChar(320)
+  rules                String?                                 @db.Text
+  currency             String                                  @default("USD") @db.VarChar(3)
+  status               ListingStatus                           @default(DRAFT)
+  rejectionReason      String?                                 @map("rejection_reason") @db.Text
+  submittedAt          DateTime?                               @map("submitted_at")
+  publishedAt          DateTime?                               @map("published_at")
+  createdAt            DateTime                                @default(now()) @map("created_at")
+  updatedAt            DateTime                                @updatedAt @map("updated_at")
+
+  owner           User                     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  capacities      ParkingCapacity[]
+  images          ParkingImage[]
+  amenities       ListingAmenity[]
+  operatingHours  ParkingOperatingHours[]
+  pricing         ParkingPricing[]
+  approvalHistory ListingApprovalHistory[]
+
+  @@index([ownerId, status])
+  @@index([status, city])
+  @@index([status, category])
+  @@index([status, publishedAt(sort: Desc)])
+  @@map("parking_listings")
+}
+
+model ParkingCapacity {
+  id            String      @id @default(uuid()) @db.Uuid
+  listingId     String      @map("listing_id") @db.Uuid
+  vehicleType   VehicleType @map("vehicle_type")
+  totalCapacity Int         @map("total_capacity")
+  maxHeightCm   Int?        @map("max_height_cm")
+  notes         String?     @db.VarChar(240)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, vehicleType])
+  @@index([vehicleType])
+  @@map("parking_capacities")
+}
+
+model ParkingImage {
+  id            String   @id @default(uuid()) @db.Uuid
+  listingId     String   @map("listing_id") @db.Uuid
+  storageKey    String   @unique @map("storage_key") @db.VarChar(512)
+  publicUrl     String   @map("public_url") @db.VarChar(1024)
+  mimeType      String   @map("mime_type") @db.VarChar(64)
+  fileSizeBytes Int      @map("file_size_bytes")
+  altText       String?  @map("alt_text") @db.VarChar(240)
+  isPrimary     Boolean  @default(false) @map("is_primary")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@index([listingId, isPrimary])
+  @@map("parking_images")
+}
+
+model ParkingAmenity {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(280)
+  category    String   @db.VarChar(64)
+  iconKey     String?  @map("icon_key") @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  listings ListingAmenity[]
+
+  @@index([category])
+  @@map("parking_amenities")
+}
+
+model ListingAmenity {
+  id        String   @id @default(uuid()) @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  amenityId String   @map("amenity_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  amenity ParkingAmenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, amenityId])
+  @@index([amenityId])
+  @@map("listing_amenities")
+}
+
+model ParkingOperatingHours {
+  id          String  @id @default(uuid()) @db.Uuid
+  listingId   String  @map("listing_id") @db.Uuid
+  dayOfWeek   Int     @map("day_of_week")
+  isClosed    Boolean @default(false) @map("is_closed")
+  is24Hours   Boolean @default(false) @map("is_24_hours")
+  openTime    String? @map("open_time") @db.VarChar(5)
+  closeTime   String? @map("close_time") @db.VarChar(5)
+  isOvernight Boolean @default(false) @map("is_overnight")
+
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, dayOfWeek])
+  @@map("parking_operating_hours")
+}
+
+model ParkingPricing {
+  id                    String       @id @default(uuid()) @db.Uuid
+  listingId             String       @map("listing_id") @db.Uuid
+  vehicleType           VehicleType? @map("vehicle_type")
+  hourlyRate            Decimal      @map("hourly_rate") @db.Decimal(10, 2)
+  dailyRate             Decimal?     @map("daily_rate") @db.Decimal(10, 2)
+  overnightRate         Decimal?     @map("overnight_rate") @db.Decimal(10, 2)
+  minDurationMinutes    Int          @default(60) @map("min_duration_minutes")
+  additionalCharges     Decimal?     @map("additional_charges") @db.Decimal(10, 2)
+  additionalChargesNote String?      @map("additional_charges_note") @db.VarChar(240)
+  currency              String       @default("USD") @db.VarChar(3)
+  createdAt             DateTime     @default(now()) @map("created_at")
+  updatedAt             DateTime     @updatedAt @map("updated_at")
+
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, vehicleType])
+  @@index([hourlyRate])
+  @@map("parking_pricing")
+}
+
+model ListingApprovalHistory {
+  id             String        @id @default(uuid()) @db.Uuid
+  listingId      String        @map("listing_id") @db.Uuid
+  actorUserId    String        @map("actor_user_id") @db.Uuid
+  previousStatus ListingStatus @map("previous_status")
+  newStatus      ListingStatus @map("new_status")
+  reason         String?       @db.Text
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  actor   User           @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([listingId, createdAt(sort: Desc)])
+  @@index([actorUserId])
+  @@map("listing_approval_history")
+}
+

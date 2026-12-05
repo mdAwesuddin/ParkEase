@@ -56,3 +56,25 @@ export function createOtpRateLimiters(config: AppEnv, overrides: RateLimiterOver
 
   return { otpIpLimiter, otpEmailLimiter }
 }
+
+export function createSearchRateLimiter(config: AppEnv, overrides: { windowMs?: number; searchMax?: number } = {}) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const searchMax = overrides.searchMax ?? config.RATE_LIMIT_SEARCH_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: searchMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many parking discovery requests. Please try again shortly.',
+        },
+      })
+    },
+  })
+}
+

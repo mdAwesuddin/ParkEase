@@ -133,7 +133,7 @@ export function extractApiError(error: unknown): {
 export const authApi = createApi({
   reducerPath: 'authApi',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['AuthMe', 'OwnerProfile'],
+  tagTypes: ['AuthMe', 'OwnerProfile', 'OwnerListings', 'AdminListings', 'PublicListings', 'Amenities'],
   endpoints: (builder) => ({
     requestPublicOtp: builder.mutation<
       RequestOtpResponse,

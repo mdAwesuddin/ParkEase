@@ -28,6 +28,36 @@ const AdminPortalPage = lazy(() =>
     default: m.AdminPortalPage,
   })),
 )
+const ParkingSearchPage = lazy(() =>
+  import('@/pages/parking/ParkingSearchPage').then((m) => ({
+    default: m.ParkingSearchPage,
+  })),
+)
+const ParkingDetailPage = lazy(() =>
+  import('@/pages/parking/ParkingDetailPage').then((m) => ({
+    default: m.ParkingDetailPage,
+  })),
+)
+const OwnerListingsPage = lazy(() =>
+  import('@/pages/owner/OwnerListingsPage').then((m) => ({
+    default: m.OwnerListingsPage,
+  })),
+)
+const OwnerListingWizardPage = lazy(() =>
+  import('@/pages/owner/OwnerListingWizardPage').then((m) => ({
+    default: m.OwnerListingWizardPage,
+  })),
+)
+const AdminListingsPage = lazy(() =>
+  import('@/pages/admin/AdminListingsPage').then((m) => ({
+    default: m.AdminListingsPage,
+  })),
+)
+const AdminListingDetailPage = lazy(() =>
+  import('@/pages/admin/AdminListingDetailPage').then((m) => ({
+    default: m.AdminListingDetailPage,
+  })),
+)
 
 export function AppRouter() {
   return (
@@ -41,11 +71,17 @@ export function AppRouter() {
           }
         >
           <Routes>
+            {/* Public routes */}
             <Route path="/" element={<LandingPage />} />
+            <Route path="/search" element={<ParkingSearchPage />} />
+            <Route path="/parking/:id" element={<ParkingDetailPage />} />
+
+            {/* Auth routes */}
             <Route path="/user/login" element={<UserLoginPage />} />
             <Route path="/owner/login" element={<OwnerLoginPage />} />
             <Route path="/admin/login" element={<AdminLoginPage />} />
 
+            {/* Protected Customer routes */}
             <Route
               path="/account"
               element={
@@ -54,6 +90,8 @@ export function AppRouter() {
                 </ProtectedRoute>
               }
             />
+
+            {/* Protected Owner routes */}
             <Route
               path="/owner/onboarding"
               element={
@@ -63,10 +101,52 @@ export function AppRouter() {
               }
             />
             <Route
+              path="/owner/listings"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerListingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/listings/new"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerListingWizardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/listings/:id/edit"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerListingWizardPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Protected Admin routes (not publicly linked anywhere) */}
+            <Route
               path="/admin/portal"
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminPortalPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/listings"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminListingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/listings/:id"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminListingDetailPage />
                 </ProtectedRoute>
               }
             />

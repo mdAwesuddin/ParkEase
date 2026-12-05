@@ -1,54 +1,39 @@
-# ParkEase Phase 3 — UI Screen Structure & Role Permissions Matrix
+# ParkEase – Phase 3 UI Screens, Workflows & Permissions Matrix
 
 ---
 
-## 1. Frontend Screen & Route Architecture
+## 1. Implemented Frontend Routes
 
-All Phase 1 routes (`/`, `/user/login`, `/owner/login`, `/admin/login`) and Phase 2 routes (`/account`, `/owner/onboarding`, `/admin/portal`) are preserved. Phase 3 adds modular, lazy-loaded discovery, owner listing, and admin moderation screens reusing existing Shadcn/Radix UI primitives and Tailwind tokens.
-
-### 1.1 Customer & Public Discovery Screens
-| Route | Access | Purpose & Key Components |
-| :--- | :--- | :--- |
-| `/` *(Preserved)* | Public | Phase 1 Landing Page. Clicking **Find Parking** can optionally navigate to `/search` carrying destination/location/vehicle query params while preserving the landing preview. |
-| `/search` | Public | Split-screen live PostGIS Discovery Explorer: Current Location opt-in button, Destination search bar, Radius selector (`1 km`, `3 km`, `5 km`, `10 km`, `25 km`), Vehicle Type filter, Min/Max Hourly Price filter, Amenity chips, Sort (`Nearest`, `Price: Low–High`, `Price: High–Low`), synchronized `LeafletDiscoveryMap` + `DiscoveryListingCard` grid, loading skeletons, and empty state. Clearly displays *"Owner-configured capacity — live booking launches in Phase 4"*. |
-| `/listings/:idOrSlug` | Public | Parking Detail Page: photo gallery lightbox, facility address + **Entrance Pin Map** (distinct driveway coordinate + "Open Directions" link), per-vehicle capacity breakdown (`SEDAN`, `SUV`, `EV`, `MOTORCYCLE`), clearance height, hourly & daily-max pricing table, weekly operating hours table, amenity badges, and transparent *"Reservation checkout coming in Phase 4"* notice. |
-
-### 1.2 Owner Listing Management Screens (`ProtectedRoute: OWNER`)
-| Route | Access | Purpose & Key Components |
-| :--- | :--- | :--- |
-| `/owner/listings` | `OWNER` | Owner Listing Inventory table/cards showing `DRAFT`, `PENDING_REVIEW`, `APPROVED`, `REJECTED` (with admin feedback banner), and `SUSPENDED` listings, plus "Create New Listing" CTA and owner verification status callout. |
-| `/owner/listings/new` | `OWNER` | Multi-step Listing Creation Wizard: (1) Basics & Facility Type → (2) Address, Map Pin & Entrance Pin Picker (Leaflet click-to-place) → (3) Vehicle Capacities & Clearance → (4) Amenities & Weekly Operating Hours → (5) Pricing (Hourly & Daily Max) → (6) Photo Uploads (drag/reorder) → Save Draft or Submit for Review. |
-| `/owner/listings/:id/edit` | `OWNER` | Edit existing listing, manage gallery images, inspect moderation history (`ListingApproval`), and submit/resubmit for admin review. |
-
-### 1.3 Admin Listing Moderation Screens (`ProtectedRoute: ADMIN`, Unlinked Publicly)
-| Route | Access | Purpose & Key Components |
-| :--- | :--- | :--- |
-| `/admin/listings` | `ADMIN` | Tabbed moderation queue (`Pending Review`, `Approved`, `Rejected`, `Suspended`, `All`) linked from `/admin/portal` (never linked from public navbar/footer). |
-| `/admin/listings/:id` | `ADMIN` | Full inspection view: image gallery, facility vs. entrance map pins, capacity/pricing/hours review, owner verification badge, audit history timeline, and Approve / Reject (reason modal) / Suspend (reason modal) / Reinstate actions. |
+| Route | Access Role | Linked From | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/` | Public | Header Logo / Home | Preserved Phase 1 Landing Page; search bar navigates to `/search` with query parameters. |
+| `/search` | Public | Navbar (`Find Parking`), Landing Search Bar | Live PostGIS parking discovery with destination/current-location search, radius, filters, sorting, desktop split Leaflet+OSM map, and mobile List/Map switcher. |
+| `/parking/:id` | Public | Search Result Cards | Full Parking Detail Page with gallery, Leaflet facility + entrance map, capacities (explicitly labeled owner-configured), pricing schedule, operating hours, amenities, rules, operator business name, and disabled Phase 4 booking CTA. |
+| `/owner/listings` | `OWNER` | Navbar (`My Listings`), `/owner/onboarding` | Owner Parking Overview (status KPI cards), filter pills, rejection/suspension banners, edit/submit/delete actions. |
+| `/owner/listings/new` | `OWNER` | `/owner/listings` | Guided 6-step Create Parking Listing Wizard (Basics, Address & Map/Entrance Pin, Capacities, Pricing, Amenities & Hours, Photos & Submit). |
+| `/owner/listings/:id/edit` | `OWNER` | `/owner/listings` | Edit existing listing draft, fix rejected listing and resubmit, or update approved listing (displays controlled-resubmission notice). |
+| `/admin/portal` | `ADMIN` | `/admin/login` only (never publicly linked) | Admin overview showing user, owner review, pending listing, and approved listing counts with CTA to `/admin/listings`. |
+| `/admin/listings` | `ADMIN` | `/admin/portal` only | Admin Parking Moderation Queue with status KPIs, tabs (`Pending Review`, `Approved`, `Rejected`, `Suspended`, `Drafts`, `All`), and search. |
+| `/admin/listings/:id` | `ADMIN` | `/admin/listings` | Admin Listing Review screen with gallery, owner account & private site contact audit view, Leaflet map, approve/reject/suspend actions, and `ListingApprovalHistory` timeline. |
 
 ---
 
-## 2. RTK Query Frontend Integration
+## 2. Role & Resource Permissions Matrix
 
-Extend the existing Redux store (`frontend/src/app/store.ts`) by injecting endpoints into `authApi` (or adding a dedicated `listingsApi` sharing the same `baseQueryWithReauth`):
-- `useSearchListingsQuery` (debounced query params + pagination)
-- `useGetPublicListingQuery`
-- `useGetOwnerListingsQuery`, `useCreateOwnerListingMutation`, `useUpdateOwnerListingMutation`, `useSubmitOwnerListingMutation`, `useUploadListingImageMutation`, `useDeleteListingImageMutation`, `useReorderListingImagesMutation`
-- `useGetAdminListingsQuery`, `useApproveListingMutation`, `useRejectListingMutation`, `useSuspendListingMutation`, `useReinstateListingMutation`
-
-Cache invalidation tags (`OwnerListings`, `PublicListings`, `AdminListings`) keep owner status badges, admin queues, and public search results synchronized automatically.
-
----
-
-## 3. Complete Role Permissions Matrix
-
-| Action / Resource | Guest (Unauthenticated) | `CUSTOMER` | `OWNER` (`INCOMPLETE` / `PENDING_REVIEW` / `REJECTED`) | `OWNER` (`APPROVED`) | `ADMIN` |
+| Operation | Public / Unauthenticated | `CUSTOMER` | `OWNER` (Own Listing) | `OWNER` (Other's Listing) | `ADMIN` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Search & view `APPROVED` listings (`/search`, `/listings/:id`) | Allow | Allow | Allow | Allow | Allow |
-| View `DRAFT` / `PENDING_REVIEW` / `REJECTED` / `SUSPENDED` listings publicly | Deny (`404`) | Deny (`404`) | Own only (via `/owner/listings`) | Own only (via `/owner/listings`) | All (via `/admin/listings`) |
-| Create & edit own `DRAFT` parking listings + upload images | Deny (`401`) | Deny (`403`) | Allow (draft only) | Allow | Deny unless also `OWNER` |
-| Submit listing for admin review (`DRAFT`/`REJECTED` → `PENDING_REVIEW`) | Deny (`401`) | Deny (`403`) | Deny (`403 OWNER_NOT_APPROVED`) | Allow | Deny unless also `OWNER` |
-| Edit or delete another owner's listing | Deny (`401`) | Deny (`403`) | Deny (`404`) | Deny (`404`) | Moderate only via `/admin/*` |
-| Approve / Reject / Suspend / Reinstate any listing | Deny (`401`) | Deny (`403`) | Deny (`403`) | Deny (`403`) | **Allow** |
-| Approve / Reject `OwnerProfile.ownerVerificationStatus` | Deny (`401`) | Deny (`403`) | Deny (`403`) | Deny (`403`) | **Allow** |
-| See Admin links in public Navbar / Landing / Footer | Never | Never | Never | Never | Never (direct `/admin/login` only) |
+| Search approved listings (`GET /api/v1/parking/search`) | Allowed | Allowed | Allowed | Allowed | Allowed |
+| View approved listing detail (`GET /api/v1/parking/:id`) | Allowed (sanitized) | Allowed (sanitized) | Allowed (sanitized) | Allowed (sanitized) | Allowed (sanitized) |
+| View unapproved listing via public API | `404` | `404` | `404` | `404` | `404` |
+| Create/Edit/Submit/Upload images on listing | `401` | `403` | Allowed (blocked if `SUSPENDED`) | `404` | `403` (unless also `OWNER`) |
+| Delete `DRAFT`/`REJECTED` listing | `401` | `403` | Allowed | `404` | `403` |
+| Directly set `status: APPROVED` in Owner API | `401` | `403` | `400` (rejected by strict Zod) | `400` | `403` |
+| View moderation queue / Approve / Reject / Suspend | `401` | `403` | `403` | `403` | Allowed (live DB role check) |
+
+---
+
+## 3. Navigation & Trust Guardrails Verified
+
+- **Zero Public Admin Links:** No `Admin Login` or `/admin/*` link exists in `Navbar.tsx`, `Footer.tsx`, or `LandingPage.tsx`.
+- **Zero Private Owner PII Leaks:** `serializePublicListing` strips `contactName`, `contactPhone`, `contactEmail`, `owner.email`, and `approvalHistory` before returning JSON on `/api/v1/parking/*`.
+- **Honest Phase 3 Scope:** Zero fabricated ratings, review counts, or live occupancy counters; capacities explicitly state owner-configured total bays; booking CTA is visually and programmatically disabled (`disabled` + `aria-disabled="true"`) with Phase 4 messaging.

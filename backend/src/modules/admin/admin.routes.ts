@@ -1,8 +1,14 @@
-import { OwnerVerificationStatus, Role, type PrismaClient } from '@prisma/client'
+import { ListingStatus, OwnerVerificationStatus, Role, type PrismaClient } from '@prisma/client'
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 import { z } from 'zod'
-import { validateBody } from '../../middlewares/validate.js'
+import { validateBody, validateQuery } from '../../middlewares/validate.js'
 import { AppError } from '../../utils/AppError.js'
+import {
+  adminListQuerySchema,
+  approveListingSchema,
+  moderationReasonSchema,
+} from '../parking/parking.validators.js'
+import { AdminListingsService } from './adminListings.service.js'
 
 const updateVerificationSchema = z.object({
   ownerVerificationStatus: z.enum([
@@ -19,18 +25,25 @@ export function createAdminRouter(deps: {
   authorize: (...roles: Role[]) => RequestHandler
 }): Router {
   const router = Router()
+  const adminListingsService = new AdminListingsService(deps.prisma)
+  const adminGuard = [deps.authenticate, deps.authorize(Role.ADMIN)]
 
-  // Minimal RBAC verification endpoint (Phase 2 — not a full admin dashboard)
+  // Admin RBAC overview endpoint (Phase 2 + Phase 3 listing moderation summary)
   router.get(
     '/overview',
-    deps.authenticate,
-    deps.authorize(Role.ADMIN),
+    ...adminGuard,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const [totalUsers, pendingOwners] = await Promise.all([
+        const [totalUsers, pendingOwners, pendingListings, approvedListings] = await Promise.all([
           deps.prisma.user.count(),
           deps.prisma.ownerProfile.count({
             where: { ownerVerificationStatus: OwnerVerificationStatus.PENDING_REVIEW },
+          }),
+          deps.prisma.parkingListing.count({
+            where: { status: ListingStatus.PENDING_REVIEW },
+          }),
+          deps.prisma.parkingListing.count({
+            where: { status: ListingStatus.APPROVED },
           }),
         ])
 
@@ -43,6 +56,8 @@ export function createAdminRouter(deps: {
             summary: {
               totalUsers,
               pendingOwnerReviews: pendingOwners,
+              pendingListingReviews: pendingListings,
+              approvedListings,
             },
           },
         })
@@ -55,8 +70,7 @@ export function createAdminRouter(deps: {
   // Authorized admin-only operation to modify owner verification status
   router.patch(
     '/owners/:userId/verification',
-    deps.authenticate,
-    deps.authorize(Role.ADMIN),
+    ...adminGuard,
     validateBody(updateVerificationSchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
@@ -86,6 +100,95 @@ export function createAdminRouter(deps: {
             },
           },
         })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  // ============================================================================
+  // PHASE 3 – ADMIN PARKING LISTING MODERATION
+  // ============================================================================
+
+  router.get(
+    '/parking-listings',
+    ...adminGuard,
+    validateQuery(adminListQuerySchema),
+    async (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const query = res.locals.validatedQuery as z.infer<typeof adminListQuerySchema>
+        const result = await adminListingsService.listListings(query)
+        res.status(200).json({ success: true, data: result })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  router.get(
+    '/parking-listings/:id',
+    ...adminGuard,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const listing = await adminListingsService.getListingDetail(String(req.params.id ?? ''))
+        res.status(200).json({ success: true, data: { listing } })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  router.post(
+    '/parking-listings/:id/approve',
+    ...adminGuard,
+    validateBody(approveListingSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { note } = req.body as z.infer<typeof approveListingSchema>
+        const listing = await adminListingsService.approveListing(
+          req.auth!.userId,
+          String(req.params.id ?? ''),
+          note,
+        )
+        res.status(200).json({ success: true, data: { listing } })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  router.post(
+    '/parking-listings/:id/reject',
+    ...adminGuard,
+    validateBody(moderationReasonSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { reason } = req.body as z.infer<typeof moderationReasonSchema>
+        const listing = await adminListingsService.rejectListing(
+          req.auth!.userId,
+          String(req.params.id ?? ''),
+          reason,
+        )
+        res.status(200).json({ success: true, data: { listing } })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  router.post(
+    '/parking-listings/:id/suspend',
+    ...adminGuard,
+    validateBody(moderationReasonSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { reason } = req.body as z.infer<typeof moderationReasonSchema>
+        const listing = await adminListingsService.suspendListing(
+          req.auth!.userId,
+          String(req.params.id ?? ''),
+          reason,
+        )
+        res.status(200).json({ success: true, data: { listing } })
       } catch (error) {
         next(error)
       }

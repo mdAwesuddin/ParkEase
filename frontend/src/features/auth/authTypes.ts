@@ -81,5 +81,7 @@ export interface AdminOverviewResponse {
   summary: {
     totalUsers: number
     pendingOwnerReviews: number
+    pendingListingReviews?: number
+    approvedListings?: number
   }
 }

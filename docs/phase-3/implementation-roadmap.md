@@ -1,41 +1,47 @@
-# ParkEase Phase 3 — Implementation Roadmap, Testing & Open Decisions
+# ParkEase – Phase 3 Implementation Roadmap & Verification Report
+
+**Status:** Completed & Verified End-to-End
 
 ---
 
-## 1. Incremental Milestone Plan (Starts Only After Explicit Approval)
+## 1. Completed Delivery Milestones
 
-| Milestone | Scope | Verification Gate |
+| Stage | Scope Implemented | Verification Status |
 | :--- | :--- | :--- |
-| **P3-M1 — Prisma Schema & PostGIS Migration** | Add `ParkingListing`, `ParkingCapacity`, `ParkingImage`, `ParkingAmenity`, `ParkingOperatingHours`, `ParkingPricing`, `ListingApproval`, GiST spatial indexes, and dev seed listings (clearly seeded for dev/test). | `prisma migrate deploy` on dev & test DBs; `EXPLAIN` confirms GiST index readiness; `tsc --noEmit` passes. |
-| **P3-M2 — Media Storage & Upload Pipeline** | Implement `MediaStorageProvider`, `LocalDiskStorageProvider`, Multer + magic-byte MIME/size validation (`JPEG`/`PNG`/`WebP`, `<= 5 MB`, max `8` images), static safe serving. | Unit & integration tests reject disguised non-images, oversized files, and >8 image uploads. |
-| **P3-M3 — Owner Listings Backend APIs** | Implement `/api/v1/owner/listings/*` CRUD, capacity/pricing/hours validation, image upload/reorder/delete, draft submission (`OWNER_NOT_APPROVED` guard), ownership isolation. | Integration tests cover full owner lifecycle, cross-owner `404` isolation, and re-review trigger on core edits. |
-| **P3-M4 — Public PostGIS Discovery APIs** | Implement `GET /api/v1/listings/search` (`ST_DWithin`, `ST_Distance`, destination text match, vehicle/price/amenity/24h filters, pagination) and `GET /api/v1/listings/:idOrSlug`. | PostGIS accuracy tests verify radius filtering, distance sorting, and exclusion of non-`APPROVED` listings/owners. |
-| **P3-M5 — Admin Moderation Backend APIs** | Implement `/api/v1/admin/listings/*` queue, detail inspection, approve, reject (mandatory reason), suspend (mandatory reason), reinstate, and immutable `ListingApproval` history. | RBAC & moderation integration tests verify `ADMIN`-only transitions and immediate search visibility changes. |
-| **P3-M6 — Frontend Owner Studio & Admin Moderation UI** | Build `/owner/listings`, multi-step listing wizard with Leaflet coordinate/entrance pin picker, photo uploader, and `/admin/listings` review queue (linked only from `/admin/portal`). | Frontend Vitest component tests + `tsc` + `oxlint` + `vite build`. |
-| **P3-M7 — Frontend Customer Discovery & Detail Page** | Build `/search` (Leaflet + OpenStreetMap map synced with listing cards, radius/vehicle/price/amenity filters, current location & destination search) and `/listings/:idOrSlug` detail page. | Component tests + full responsive/visual QA + zero real-time availability claim audit. |
-| **P3-M8 — Phase 3 Verification & Security Review** | Run full backend & frontend test suites, SQL-injection/ownership/upload security audit, bundle optimization check, and Phase 3 walkthrough. | 100% tests passing, 0 TypeScript/lint errors across monorepo. |
+| **Database & PostGIS** | Additive Prisma migration `20261205150000_phase3_parking_listings` with 8 models (`ParkingListing`, `ParkingCapacity`, `ParkingImage`, `ParkingAmenity`, `ListingAmenity`, `ParkingOperatingHours`, `ParkingPricing`, `ListingApprovalHistory`), PostGIS `geography(Point, 4326)` columns, GiST spatial indexes, CHECK constraints, and idempotent 10-amenity seed. | Applied cleanly to `parkease_dev` & `parkease_test`; `prisma validate` passed. |
+| **Media & Geocoding Abstractions** | `MediaStorageProvider` (`LocalDiskStorageProvider` with UUID filenames, path-traversal protection, `/uploads` with `nosniff`), multer memory upload + JPEG/PNG/WebP magic-byte validator, and server-side `GeocodingProvider` (`NominatimGeocodingProvider` with LRU/TTL cache, 1.1s throttle, and graceful offline fallback). | Verified via unit + integration tests. |
+| **Owner, Discovery & Admin REST APIs** | `/api/v1/owners/parking-listings/*`, `/api/v1/parking/*` (rate-limited PostGIS `ST_DWithin` / `ST_Distance`), and `/api/v1/admin/parking-listings/*` with live DB RBAC, strict ownership enforcement, controlled resubmission, and public PII sanitization. | 31/31 backend tests passing (`10/10` suites); 0 typecheck/lint issues. |
+| **Frontend Applications** | Owner Workspace (`/owner/listings`, 6-step Wizard with Leaflet coordinate picker & image management), Customer Discovery (`/search` with Leaflet+OSM split map & mobile Map/List switcher, `/parking/:id` with disabled Phase 4 booking CTA), Admin Moderation (`/admin/listings`, `/admin/listings/:id`). | 18/18 frontend tests passing (`7/7` suites); clean Vite production build. |
+| **Live Browser E2E Verification** | Full 10-step live workflow against PostgreSQL + Mailpit + Backend + Frontend across desktop (`1280x800`) and mobile (`390x844`): Owner OTP login → 6-step Wizard + photo upload → Submit → Pending hidden publicly → Admin OTP login → Approve → Public PostGIS search → Detail page PII & disabled CTA check → Mobile Map/List toggle. | 10/10 steps passed with 0 console/network errors and 0 horizontal overflow. |
 
 ---
 
-## 2. Security & Quality Guardrails for Phase 3
+## 2. Executed Verification Commands & Results
 
-- **SQL Injection Safety:** All PostGIS raw queries strictly use Prisma tagged template parameterization (`Prisma.sql` / `$queryRaw`) — zero string concatenation.
-- **Ownership Enforcement (IDOR Prevention):** Every `/owner/listings/:id*` endpoint scopes queries by `{ id, ownerProfileId }` derived from `req.auth.userId`.
-- **Upload Hardening:** Validate actual binary magic bytes (`FF D8 FF`, `89 50 4E 47`, `52 49 46 46 ... 57 45 42 50`), generate UUID filenames, block SVG uploads (prevents stored XSS), and cap at 5 MB × 8 images.
-- **Public PII Protection:** Public discovery endpoints never return owner personal emails, user IDs, or private gate PIN codes.
-- **Data Honesty:** All discovery cards and detail views explicitly represent **owner-configured total capacity** and **reference pricing**; booking/real-time availability remains deferred until Phase 4.
+1. **Prisma Schema & Migrations:**
+   - `npx prisma validate` → Valid
+   - `npx prisma generate` → Generated Prisma Client v6.19.3
+   - `npx prisma migrate deploy` on `parkease_dev` and `parkease_test` → Both applied `20261205150000_phase3_parking_listings` cleanly (Phase 2 migration preserved)
+   - `npm run prisma:seed` → Seeded `admin@parkease.local` + 10 structured `ParkingAmenity` catalog records
+2. **Backend (`backend/`):**
+   - `npm run typecheck` → 0 errors
+   - `npm run lint` (`oxlint`) → 0 warnings, 0 errors across 53 files
+   - `npm test` (`vitest run`) → **10/10 files passed, 31/31 tests passed** (22 Phase 2 regression tests + 9 Phase 3 unit & PostGIS integration tests)
+   - `npm run build` → Clean `tsc` build
+3. **Frontend (`frontend/`):**
+   - `npx tsc -p tsconfig.app.json --noEmit` → 0 errors
+   - `npm run lint` (`oxlint`) → 0 warnings, 0 errors across 80 files
+   - `npm test` (`vitest run`) → **7/7 files passed, 18/18 tests passed** (13 Phase 2 auth tests + 5 Phase 3 owner/discovery/admin tests)
+   - `npm run build` (`tsc -b && vite build`) → Clean production bundle with lazy-loaded Phase 3 & Leaflet chunks
+4. **Live End-to-End Browser Verification:**
+   - Verified on `http://localhost:5173` + `http://localhost:4000` + `http://localhost:8025` (Mailpit) across `1280x800` desktop and `390x844` mobile viewports with zero console errors, zero 4xx/5xx responses, zero public Admin Login links, and zero leaked private owner contact fields.
 
 ---
 
-## 3. Open Decisions Requiring User Approval Before Phase 3 Implementation
+## 3. Phase 4 Handoff Readiness
 
-1. **Draft Creation Before Owner Approval:**
-   - *Proposed:* Allow `INCOMPLETE` / `PENDING_REVIEW` owners to create and edit `DRAFT` listings right away, while gating **submission for listing review** (`POST /owner/listings/:id/submit`) behind `ownerVerificationStatus === 'APPROVED'`. Confirm if you prefer blocking even draft creation until owner approval.
-2. **Capacity Model Confirmation:**
-   - *Proposed:* Use **Vehicle-Based Capacity (`ParkingCapacity`)** per vehicle class in Phase 3 (with an optional `ParkingBay` table deferred to Phase 4+ for facilities needing numbered bays). Confirm approval.
-3. **Editing an Approved Listing:**
-   - *Proposed:* Editing core fields (`latitude`, `longitude`, `entranceLatitude`, `entranceLongitude`, `address`, `capacities`) automatically moves an `APPROVED` listing back to `PENDING_REVIEW`, whereas editing description or gallery alt text keeps it `APPROVED`. Confirm if *all* edits to an approved listing should trigger re-review.
-4. **Landing Page Search Transition:**
-   - *Proposed:* Keep the Phase 1 landing page preview explorer intact, and optionally add a button/redirect from the Hero search bar to `/search` once live PostGIS discovery is ready. Confirm whether the Hero search bar should navigate directly to `/search` in Phase 3 or keep the on-page preview alongside a "View Live Marketplace" link.
-5. **Destination Geocoding in Phase 3:**
-   - *Proposed:* Start with zero-dependency PostgreSQL text search across approved listings (`title`, `neighborhood`, `city`, `address_line1`, `postal_code`) + browser Current Location (`lat/lng`), plus an optional `GeocodingProvider` adapter for free OpenStreetMap Nominatim. Confirm approval.
+Phase 3 leaves clean extension points ready for Phase 4 (Bookings, Slot Inventory, Check-in/Check-out & Payments):
+- `ParkingListing` & `ParkingCapacity` provide the authoritative capacity ceiling per vehicle category.
+- `ParkingPricing` provides hourly, daily, overnight, minimum-duration, and additional-charge primitives for future quote calculation.
+- `ParkingDetailPage` already positions the booking sidebar slot with an explicitly disabled Phase 4 CTA.
+- `MediaStorageProvider` and `GeocodingProvider` can be swapped to cloud providers via environment config without route or UI refactoring.

@@ -54,7 +54,7 @@ const STATUS_META: Record<
     badgeVariant: 'teal',
     title: 'Owner account verified and approved',
     description:
-      'Your owner verification is approved. Parking space publishing and the Owner Dashboard will be unlocked in upcoming phases.',
+      'Your owner verification is approved. Create and manage your parking listings in My Parking Spaces.',
   },
   REJECTED: {
     label: 'REJECTED',
@@ -152,6 +152,12 @@ export function OwnerOnboardingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm" asChild>
+              <Link to="/owner/listings">
+                <Building2 className="h-4 w-4" />
+                Manage Parking Listings
+              </Link>
+            </Button>
             {hasCustomerRole && (
               <Button
                 variant="outline"

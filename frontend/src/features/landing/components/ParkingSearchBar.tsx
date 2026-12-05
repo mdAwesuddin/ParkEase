@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CalendarClock,
@@ -52,6 +53,7 @@ interface ParkingSearchBarProps {
 }
 
 export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
+  const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const search = useAppSelector((state) => state.search)
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -111,16 +113,18 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
     e.preventDefault()
     setShowSuggestions(false)
     setDatePopoverOpen(false)
-    dispatch(setSearching(true))
+    dispatch(setSearching(false))
+    onSearchExecuted?.()
 
-    window.setTimeout(() => {
-      dispatch(setSearching(false))
-      onSearchExecuted?.()
-      const explorer = document.getElementById('find-parking')
-      if (explorer) {
-        explorer.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
-    }, 340)
+    const params = new URLSearchParams()
+    if (search.originMode === 'current_location' && search.userCoordinates) {
+      params.set('lat', String(search.userCoordinates.lat))
+      params.set('lng', String(search.userCoordinates.lng))
+    } else if (search.destinationQuery.trim()) {
+      params.set('destination', search.destinationQuery.trim())
+    }
+    const qs = params.toString()
+    navigate(`/search${qs ? `?${qs}` : ''}`)
   }
 
   return (
