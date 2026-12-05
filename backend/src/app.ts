@@ -11,6 +11,7 @@ import { createAuthorizeMiddleware } from './middlewares/authorize.js'
 import { createCsrfProtectionMiddleware } from './middlewares/csrfProtection.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
 import { createOtpRateLimiters, type RateLimiterOverrides } from './middlewares/rateLimiters.js'
+import { requestLogger } from './middlewares/requestLogger.js'
 import { createAdminRouter } from './modules/admin/admin.routes.js'
 import { AuthController } from './modules/auth/auth.controller.js'
 import { createAuthRouter } from './modules/auth/auth.routes.js'
@@ -57,6 +58,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const app = express()
   app.disable('x-powered-by')
   app.use(helmet())
+  app.use(requestLogger)
   app.use(cors(createCorsOptions(config)))
   app.use(express.json({ limit: '16kb' }))
   app.use(cookieParser())

@@ -40,9 +40,13 @@ export class InMemoryEmailProvider implements EmailProvider {
 
   getLastOtpFor(email: string): string {
     const normalized = email.trim().toLowerCase()
-    const match = [...this.sent]
-      .reverse()
-      .find((m) => m.to.trim().toLowerCase() === normalized)
+    let match: EmailMessage | undefined
+    for (let i = this.sent.length - 1; i >= 0; i -= 1) {
+      if (this.sent[i]?.to.trim().toLowerCase() === normalized) {
+        match = this.sent[i]
+        break
+      }
+    }
     if (!match) {
       throw new Error(`No email captured for ${email}`)
     }
