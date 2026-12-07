@@ -63,6 +63,18 @@ export function AdminPortalPage() {
             <Button variant="outline" asChild>
               <Link to="/admin/bookings">Manage Bookings</Link>
             </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/payments">Payments</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/refunds">Refunds</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/settlements">Settlements</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/reconciliation">Reconciliation</Link>
+            </Button>
             <Button asChild>
               <Link to="/admin/listings">
                 <Building2 className="h-4 w-4" />
@@ -143,6 +155,30 @@ export function AdminPortalPage() {
                     </p>
                     <p className="mt-1 font-heading text-2xl font-extrabold text-brand-teal tabular-nums">
                       {data.summary.activeSessions ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Captured Payments
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-emerald-700 tabular-nums">
+                      {data.summary.capturedPayments ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Pending Refunds
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-brand-amber tabular-nums">
+                      {data.summary.pendingRefunds ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-surface-soft p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Recon Exceptions
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-extrabold text-rose-700 tabular-nums">
+                      {data.summary.reconciliationExceptions ?? 0}
                     </p>
                   </div>
                 </div>

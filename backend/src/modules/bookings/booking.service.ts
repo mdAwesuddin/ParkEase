@@ -6,9 +6,11 @@ import {
   HoldStatus,
   ListingStatus,
   ParkingSessionStatus,
+  PaymentAttemptStatus,
   PaymentMethodChoice,
   PaymentStatus,
   Prisma,
+  RefundReasonCategory,
   type PrismaClient,
 } from '@prisma/client'
 import type { z } from 'zod'
@@ -17,6 +19,8 @@ import { AppError } from '../../utils/AppError.js'
 import type { EmailService } from '../email/email.service.js'
 import type { BookingEmailDetails } from '../email/email.templates.js'
 import { isUuid } from '../parking/parking.validators.js'
+import type { OwnerEarningsAndRouteService } from '../payments/earnings.service.js'
+import type { RefundService } from '../payments/refund.service.js'
 import type { RealtimeService } from '../realtime/socket.service.js'
 import { AvailabilityService } from './availability.service.js'
 import {
@@ -103,6 +107,8 @@ export class BookingService {
   private readonly qrService: QrCredentialService
   private readonly emailService: EmailService
   private readonly realtimeService: RealtimeService
+  private readonly refundService?: RefundService
+  private readonly earningsService?: OwnerEarningsAndRouteService
 
   constructor(deps: {
     prisma: PrismaClient
@@ -113,6 +119,8 @@ export class BookingService {
     qrService: QrCredentialService
     emailService: EmailService
     realtimeService: RealtimeService
+    refundService?: RefundService
+    earningsService?: OwnerEarningsAndRouteService
   }) {
     this.prisma = deps.prisma
     this.config = deps.config
@@ -122,6 +130,8 @@ export class BookingService {
     this.qrService = deps.qrService
     this.emailService = deps.emailService
     this.realtimeService = deps.realtimeService
+    this.refundService = deps.refundService
+    this.earningsService = deps.earningsService
   }
 
   async checkAvailability(params: {
@@ -754,6 +764,39 @@ export class BookingService {
       })
     })
 
+    // Phase 5: If a captured Razorpay payment exists and booking was cancelled within policy,
+    // initiate a real Razorpay refund request (status remains PENDING until provider confirms).
+    if (
+      updated.paymentStatus === PaymentStatus.REFUND_PENDING &&
+      this.refundService &&
+      this.paymentProvider.isEnabled()
+    ) {
+      const capturedPayment = updated.paymentRecords.find(
+        (pr) =>
+          pr.attemptStatus === PaymentAttemptStatus.CAPTURED &&
+          pr.razorpayPaymentId &&
+          pr.amountPaise > pr.refundedAmountPaise,
+      )
+      if (capturedPayment) {
+        try {
+          await this.refundService.initiateRefund({
+            paymentRecordId: capturedPayment.id,
+            actorUserId: customerId,
+            actorRole: 'CUSTOMER',
+            input: {
+              amountPaise: capturedPayment.amountPaise - capturedPayment.refundedAmountPaise,
+              reason: reason?.trim() || 'Booking cancelled within free cancellation window.',
+              reasonCategory: RefundReasonCategory.CUSTOMER_CANCELLATION,
+              speed: 'normal',
+              idempotencyKey: `cancel_${updated.id}_${capturedPayment.id}`,
+            },
+          })
+        } catch {
+          // Refund failure is already recorded and admin-alerted by RefundService; cancellation remains committed
+        }
+      }
+    }
+
     this.realtimeService.emitBookingEvent({
       event: 'booking.cancelled',
       customerId: updated.customerId,
@@ -782,7 +825,12 @@ export class BookingService {
       }),
     ])
 
-    return serializeBooking(updated, 'CUSTOMER')
+    const latest = await this.prisma.booking.findUniqueOrThrow({
+      where: { id: updated.id },
+      include: BOOKING_FULL_INCLUDE,
+    })
+
+    return serializeBooking(latest, 'CUSTOMER')
   }
 
   async rescheduleCustomerBooking(
@@ -1583,6 +1631,44 @@ export class BookingService {
       return { record: full, breakdown: charges }
     })
 
+    // Phase 5: Mark upfront earnings eligible for Route settlement & handle any overpayment adjustment
+    if (this.earningsService) {
+      await this.earningsService.markBookingEarningsEligibleAfterCompletion(updated.id, now)
+    }
+
+    const paidAmountPaise = updated.paymentObligation?.paidAmountPaise ?? 0
+    const overpaymentPaise = Math.max(0, paidAmountPaise - breakdown.finalAmountPaise)
+    if (
+      overpaymentPaise > 0 &&
+      this.refundService &&
+      this.paymentProvider.isEnabled()
+    ) {
+      const capturedPayment = updated.paymentRecords.find(
+        (pr) =>
+          pr.attemptStatus === PaymentAttemptStatus.CAPTURED &&
+          pr.razorpayPaymentId &&
+          pr.amountPaise - pr.refundedAmountPaise >= overpaymentPaise,
+      )
+      if (capturedPayment) {
+        try {
+          await this.refundService.initiateRefund({
+            paymentRecordId: capturedPayment.id,
+            actorUserId: ownerId,
+            actorRole: 'SYSTEM',
+            input: {
+              amountPaise: overpaymentPaise,
+              reason: `Final checkout charges (${formatPaise(breakdown.finalAmountPaise, updated.currency)}) were lower than collected upfront amount (${formatPaise(paidAmountPaise, updated.currency)}).`,
+              reasonCategory: RefundReasonCategory.OVERPAYMENT_ADJUSTMENT,
+              speed: 'normal',
+              idempotencyKey: `overpay_${updated.id}_${capturedPayment.id}_${overpaymentPaise}`,
+            },
+          })
+        } catch {
+          // Recorded for admin reconciliation
+        }
+      }
+    }
+
     this.realtimeService.emitBookingEvent({
       event: 'booking.checked_out',
       customerId: updated.customerId,
@@ -1638,8 +1724,13 @@ export class BookingService {
 
     await Promise.all(mailPromises)
 
+    const latestAfterCheckout = await this.prisma.booking.findUniqueOrThrow({
+      where: { id: updated.id },
+      include: BOOKING_FULL_INCLUDE,
+    })
+
     return {
-      booking: serializeBooking(updated, 'OWNER'),
+      booking: serializeBooking(latestAfterCheckout, 'OWNER'),
       checkoutSummary: {
         ...breakdown,
         formattedOvertime: formatPaise(breakdown.overtimeAmountPaise, breakdown.currency),

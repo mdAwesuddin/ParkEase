@@ -48,9 +48,17 @@ model User {
   parkingListings      ParkingListing[]
   approvalActions      ListingApprovalHistory[]
   customerBookings     Booking[]                @relation("CustomerBookings")
-  checkedInSessions    ParkingSession[]         @relation("SessionCheckedInBy")
-  checkedOutSessions   ParkingSession[]         @relation("SessionCheckedOutBy")
-  bookingStatusActions BookingStatusHistory[]   @relation("BookingStatusActor")
+  checkedInSessions       ParkingSession[]              @relation("SessionCheckedInBy")
+  checkedOutSessions      ParkingSession[]              @relation("SessionCheckedOutBy")
+  bookingStatusActions    BookingStatusHistory[]        @relation("BookingStatusActor")
+  customerPayments        PaymentRecord[]               @relation("CustomerPayments")
+  initiatedRefunds        PaymentRefund[]               @relation("RefundInitiator")
+  ownerLinkedAccount      OwnerLinkedAccount?
+  ownerEarningsEntries    OwnerEarningsLedger[]         @relation("OwnerEarnings")
+  ownerSettlements        OwnerSettlement[]             @relation("OwnerSettlements")
+  configuredCommissions   PlatformCommissionConfig[]    @relation("CommissionAdmin")
+  reconciliationTriggers  PaymentReconciliationRecord[] @relation("ReconciliationActor")
+  paymentAuditLogs        PaymentAuditLog[]             @relation("PaymentAuditActor")
 
   @@index([email])
   @@index([accountStatus])
@@ -374,19 +382,26 @@ enum BookingStatus {
 
 enum PaymentStatus {
   NOT_REQUIRED
+  CREATED
   PENDING
+  AUTHORIZED
+  CAPTURED
   PAID
   FAILED
+  CANCELLED
   REFUND_PENDING
+  PARTIALLY_REFUNDED
   REFUNDED
   PAYMENT_DUE
   PARTIALLY_PAID
+  REQUIRES_REVIEW
 }
 
 enum PaymentProviderType {
   NONE
   DEFERRED_PHASE_5_GATEWAY
   PAY_AT_LOCATION
+  RAZORPAY
 }
 
 enum AccessCredentialStatus {
@@ -409,47 +424,51 @@ enum HoldStatus {
 }
 
 model Booking {
-  id                     String              @id @default(uuid()) @db.Uuid
-  bookingReference       String              @unique @map("booking_reference") @db.VarChar(24)
-  listingId              String              @map("listing_id") @db.Uuid
-  customerId             String              @map("customer_id") @db.Uuid
-  vehicleType            VehicleType         @map("vehicle_type")
-  vehiclePlateNumber     String              @map("vehicle_plate_number") @db.VarChar(32)
-  vehicleMakeModel       String?             @map("vehicle_make_model") @db.VarChar(120)
-  startTime              DateTime            @map("start_time")
-  endTime                DateTime            @map("end_time")
-  durationMinutes        Int                 @map("duration_minutes")
-  status                 BookingStatus
-  paymentPolicy          PaymentPolicy       @map("payment_policy")
-  selectedPaymentMode    PaymentMethodChoice @map("selected_payment_mode")
-  paymentStatus          PaymentStatus       @map("payment_status")
-  currency               String              @default("INR") @db.VarChar(3)
-  baseAmountPaise        Int                 @map("base_amount_paise")
-  additionalChargesPaise Int                 @default(0) @map("additional_charges_paise")
-  discountPaise          Int                 @default(0) @map("discount_paise")
-  totalAmountPaise       Int                 @map("total_amount_paise")
-  amountPayableNowPaise  Int                 @default(0) @map("amount_payable_now_paise")
-  amountPayableLaterPaise Int                @default(0) @map("amount_payable_later_paise")
-  overtimeMinutes        Int                 @default(0) @map("overtime_minutes")
-  overtimeAmountPaise    Int                 @default(0) @map("overtime_amount_paise")
-  finalAmountPaise       Int?                @map("final_amount_paise")
-  pricingSnapshotJson    Json                @map("pricing_snapshot_json")
-  cancellationReason     String?             @map("cancellation_reason") @db.Text
-  cancelledAt            DateTime?           @map("cancelled_at")
-  cancelledByUserId      String?             @map("cancelled_by_user_id") @db.Uuid
-  rescheduleCount        Int                 @default(0) @map("reschedule_count")
-  holdExpiresAt          DateTime?           @map("hold_expires_at")
-  createdAt              DateTime            @default(now()) @map("created_at")
-  updatedAt              DateTime            @updatedAt @map("updated_at")
+  id                      String              @id @default(uuid()) @db.Uuid
+  bookingReference        String              @unique @map("booking_reference") @db.VarChar(24)
+  listingId               String              @map("listing_id") @db.Uuid
+  customerId              String              @map("customer_id") @db.Uuid
+  vehicleType             VehicleType         @map("vehicle_type")
+  vehiclePlateNumber      String              @map("vehicle_plate_number") @db.VarChar(32)
+  vehicleMakeModel        String?             @map("vehicle_make_model") @db.VarChar(120)
+  startTime               DateTime            @map("start_time")
+  endTime                 DateTime            @map("end_time")
+  durationMinutes         Int                 @map("duration_minutes")
+  status                  BookingStatus
+  paymentPolicy           PaymentPolicy       @map("payment_policy")
+  selectedPaymentMode     PaymentMethodChoice @map("selected_payment_mode")
+  paymentStatus           PaymentStatus       @map("payment_status")
+  currency                String              @default("INR") @db.VarChar(3)
+  baseAmountPaise         Int                 @map("base_amount_paise")
+  additionalChargesPaise  Int                 @default(0) @map("additional_charges_paise")
+  discountPaise           Int                 @default(0) @map("discount_paise")
+  totalAmountPaise        Int                 @map("total_amount_paise")
+  amountPayableNowPaise   Int                 @default(0) @map("amount_payable_now_paise")
+  amountPayableLaterPaise Int                 @default(0) @map("amount_payable_later_paise")
+  overtimeMinutes         Int                 @default(0) @map("overtime_minutes")
+  overtimeAmountPaise     Int                 @default(0) @map("overtime_amount_paise")
+  finalAmountPaise        Int?                @map("final_amount_paise")
+  pricingSnapshotJson     Json                @map("pricing_snapshot_json")
+  cancellationReason      String?             @map("cancellation_reason") @db.Text
+  cancelledAt             DateTime?           @map("cancelled_at")
+  cancelledByUserId       String?             @map("cancelled_by_user_id") @db.Uuid
+  rescheduleCount         Int                 @default(0) @map("reschedule_count")
+  holdExpiresAt           DateTime?           @map("hold_expires_at")
+  createdAt               DateTime            @default(now()) @map("created_at")
+  updatedAt               DateTime            @updatedAt @map("updated_at")
 
-  listing           ParkingListing           @relation(fields: [listingId], references: [id], onDelete: Restrict)
-  customer          User                     @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
-  reservationHold   ReservationHold?
-  accessCredential  BookingAccessCredential?
-  parkingSession    ParkingSession?
-  paymentRecords    PaymentRecord[]
-  paymentObligation PaymentObligation?
-  statusHistory     BookingStatusHistory[]
+  listing               ParkingListing                @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  customer              User                          @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
+  reservationHold       ReservationHold?
+  accessCredential      BookingAccessCredential?
+  parkingSession        ParkingSession?
+  paymentRecords        PaymentRecord[]
+  paymentObligation     PaymentObligation?
+  statusHistory         BookingStatusHistory[]
+  refunds               PaymentRefund[]
+  ownerEarningsEntries  OwnerEarningsLedger[]
+  ownerSettlements      OwnerSettlement[]
+  reconciliationRecords PaymentReconciliationRecord[]
 
   @@index([listingId, vehicleType, status, startTime, endTime])
   @@index([customerId, status, startTime(sort: Desc)])
@@ -542,21 +561,48 @@ model ParkingSession {
 }
 
 model PaymentRecord {
-  id                String              @id @default(uuid()) @db.Uuid
-  bookingId         String              @map("booking_id") @db.Uuid
-  provider          PaymentProviderType
-  externalReference String?             @map("external_reference") @db.VarChar(128)
-  amountPaise       Int                 @map("amount_paise")
-  currency          String              @default("INR") @db.VarChar(3)
-  status            PaymentStatus
-  failureReason     String?             @map("failure_reason") @db.Text
-  metadataJson      Json?               @map("metadata_json")
-  createdAt         DateTime            @default(now()) @map("created_at")
-  updatedAt         DateTime            @updatedAt @map("updated_at")
+  id                        String               @id @default(uuid()) @db.Uuid
+  bookingId                 String               @map("booking_id") @db.Uuid
+  customerId                String?              @map("customer_id") @db.Uuid
+  paymentObligationId       String?              @map("payment_obligation_id") @db.Uuid
+  provider                  PaymentProviderType
+  purpose                   PaymentPurpose       @default(UPFRONT_BOOKING)
+  attemptStatus             PaymentAttemptStatus @default(CREATED) @map("attempt_status")
+  receiptReference          String?              @unique @map("receipt_reference") @db.VarChar(48)
+  externalReference         String?              @map("external_reference") @db.VarChar(128)
+  razorpayOrderId           String?              @unique @map("razorpay_order_id") @db.VarChar(64)
+  razorpayPaymentId         String?              @unique @map("razorpay_payment_id") @db.VarChar(64)
+  razorpaySignatureVerified Boolean              @default(false) @map("razorpay_signature_verified")
+  providerStatus            String?              @map("provider_status") @db.VarChar(40)
+  paymentMethod             String?              @map("payment_method") @db.VarChar(40)
+  paymentMethodDetail       String?              @map("payment_method_detail") @db.VarChar(80)
+  amountPaise               Int                  @map("amount_paise")
+  currency                  String               @default("INR") @db.VarChar(3)
+  gatewayFeePaise           Int?                 @map("gateway_fee_paise")
+  gatewayTaxPaise           Int?                 @map("gateway_tax_paise")
+  refundedAmountPaise       Int                  @default(0) @map("refunded_amount_paise")
+  status                    PaymentStatus
+  failureReason             String?              @map("failure_reason") @db.Text
+  authorizedAt              DateTime?            @map("authorized_at")
+  capturedAt                DateTime?            @map("captured_at")
+  failedAt                  DateTime?            @map("failed_at")
+  lastReconciledAt          DateTime?            @map("last_reconciled_at")
+  metadataJson              Json?                @map("metadata_json")
+  createdAt                 DateTime             @default(now()) @map("created_at")
+  updatedAt                 DateTime             @updatedAt @map("updated_at")
 
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking               Booking                       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customer              User?                         @relation("CustomerPayments", fields: [customerId], references: [id], onDelete: SetNull)
+  obligation            PaymentObligation?            @relation(fields: [paymentObligationId], references: [id], onDelete: SetNull)
+  refunds               PaymentRefund[]
+  ownerEarningsEntries  OwnerEarningsLedger[]
+  ownerSettlements      OwnerSettlement[]
+  reconciliationRecords PaymentReconciliationRecord[]
 
   @@index([bookingId, status])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([paymentObligationId])
+  @@index([attemptStatus, updatedAt])
   @@map("payment_records")
 }
 
@@ -576,7 +622,8 @@ model PaymentObligation {
   createdAt            DateTime      @default(now()) @map("created_at")
   updatedAt            DateTime      @updatedAt @map("updated_at")
 
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking        Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  paymentRecords PaymentRecord[]
 
   @@index([customerId, status])
   @@index([ownerId, status])
@@ -600,5 +647,332 @@ model BookingStatusHistory {
   @@index([actorUserId])
   @@map("booking_status_history")
 }
+
+// ============================================================================
+// PHASE 5 – RAZORPAY PAYMENTS, WEBHOOKS, REFUNDS, EARNINGS, ROUTE & RECONCILIATION
+// ============================================================================
+
+enum PaymentPurpose {
+  UPFRONT_BOOKING
+  POST_PARKING_OBLIGATION
+  OVERTIME_BALANCE
+}
+
+enum PaymentAttemptStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  CANCELLED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+  REQUIRES_REVIEW
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  FAILED
+  DEAD_LETTER
+  IGNORED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum RefundReasonCategory {
+  CUSTOMER_CANCELLATION
+  OWNER_CANCELLATION
+  UNFULFILLABLE_EXPIRED_HOLD
+  OVERPAYMENT_ADJUSTMENT
+  ADMIN_REFUND
+}
+
+enum CommissionType {
+  PERCENTAGE
+  FIXED
+}
+
+enum CommissionBasis {
+  GROSS_BOOKING
+  BASE_AMOUNT
+}
+
+enum LinkedAccountStatus {
+  NOT_STARTED
+  PENDING_VERIFICATION
+  ACTIVE
+  NEEDS_CLARIFICATION
+  SUSPENDED
+  REJECTED
+}
+
+enum OwnerTransferStatus {
+  NOT_INITIATED
+  PENDING_HOLD
+  CREATED
+  PROCESSED
+  FAILED
+  REVERSED
+  REVERSAL_PENDING
+  REVERSAL_FAILED
+}
+
+enum OwnerSettlementStatus {
+  NOT_CONFIGURED
+  PENDING
+  ON_HOLD
+  SETTLED
+  FAILED
+  REVERSED
+}
+
+enum ReconciliationStatus {
+  MATCHED
+  RESOLVED
+  EXCEPTION
+  RETRY_PENDING
+  FAILED
+}
+
+model PaymentWebhookEvent {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  provider             PaymentProviderType     @default(RAZORPAY)
+  eventId              String                  @unique @map("event_id") @db.VarChar(128)
+  eventType            String                  @map("event_type") @db.VarChar(80)
+  razorpayOrderId      String?                 @map("razorpay_order_id") @db.VarChar(64)
+  razorpayPaymentId    String?                 @map("razorpay_payment_id") @db.VarChar(64)
+  razorpayRefundId     String?                 @map("razorpay_refund_id") @db.VarChar(64)
+  razorpayTransferId   String?                 @map("razorpay_transfer_id") @db.VarChar(64)
+  signatureVerified    Boolean                 @default(false) @map("signature_verified")
+  payloadHash          String                  @map("payload_hash") @db.VarChar(64)
+  payloadSanitizedJson Json                    @map("payload_sanitized_json")
+  status               WebhookProcessingStatus @default(RECEIVED)
+  attempts             Int                     @default(0)
+  maxAttempts          Int                     @default(5) @map("max_attempts")
+  nextRetryAt          DateTime?               @map("next_retry_at")
+  lastError            String?                 @map("last_error") @db.Text
+  receivedAt           DateTime                @default(now()) @map("received_at")
+  processedAt          DateTime?               @map("processed_at")
+  deadLetteredAt       DateTime?               @map("dead_lettered_at")
+
+  @@index([status, nextRetryAt])
+  @@index([eventType, receivedAt(sort: Desc)])
+  @@index([razorpayPaymentId])
+  @@index([razorpayOrderId])
+  @@map("payment_webhook_events")
+}
+
+model PaymentRefund {
+  id                      String               @id @default(uuid()) @db.Uuid
+  internalRefundReference String               @unique @map("internal_refund_reference") @db.VarChar(36)
+  paymentRecordId         String               @map("payment_record_id") @db.Uuid
+  bookingId               String               @map("booking_id") @db.Uuid
+  initiatedByUserId       String?              @map("initiated_by_user_id") @db.Uuid
+  initiatorRole           String               @map("initiator_role") @db.VarChar(24)
+  amountPaise             Int                  @map("amount_paise")
+  currency                String               @default("INR") @db.VarChar(3)
+  reasonCategory          RefundReasonCategory @map("reason_category")
+  reason                  String               @db.Text
+  status                  RefundStatus         @default(PENDING)
+  razorpayRefundId        String?              @unique @map("razorpay_refund_id") @db.VarChar(64)
+  idempotencyKey          String               @unique @map("idempotency_key") @db.VarChar(128)
+  providerStatus          String?              @map("provider_status") @db.VarChar(40)
+  speedRequested          String?              @map("speed_requested") @db.VarChar(24)
+  speedProcessed          String?              @map("speed_processed") @db.VarChar(24)
+  transferReversalRequired Boolean             @default(false) @map("transfer_reversal_required")
+  transferReversalStatus  String?              @map("transfer_reversal_status") @db.VarChar(40)
+  failureReason           String?              @map("failure_reason") @db.Text
+  processedAt             DateTime?            @map("processed_at")
+  metadataJson            Json?                @map("metadata_json")
+  createdAt               DateTime             @default(now()) @map("created_at")
+  updatedAt               DateTime             @updatedAt @map("updated_at")
+
+  paymentRecord         PaymentRecord                 @relation(fields: [paymentRecordId], references: [id], onDelete: Restrict)
+  booking               Booking                       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  initiatedBy           User?                         @relation("RefundInitiator", fields: [initiatedByUserId], references: [id], onDelete: SetNull)
+  reconciliationRecords PaymentReconciliationRecord[]
+
+  @@index([paymentRecordId, status])
+  @@index([bookingId, createdAt(sort: Desc)])
+  @@index([status, updatedAt])
+  @@map("payment_refunds")
+}
+
+model PlatformCommissionConfig {
+  id                  String          @id @default(uuid()) @db.Uuid
+  name                String          @db.VarChar(120)
+  isActive            Boolean         @default(false) @map("is_active")
+  commissionType      CommissionType  @map("commission_type")
+  commissionBasis     CommissionBasis @default(GROSS_BOOKING) @map("commission_basis")
+  percentageBps       Int?            @map("percentage_bps")
+  fixedAmountPaise    Int?            @map("fixed_amount_paise")
+  effectiveFrom       DateTime        @map("effective_from")
+  effectiveUntil      DateTime?       @map("effective_until")
+  appliesToPolicy     PaymentPolicy?  @map("applies_to_policy")
+  configuredByAdminId String?         @map("configured_by_admin_id") @db.Uuid
+  notes               String?         @db.Text
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  configuredBy    User?                 @relation("CommissionAdmin", fields: [configuredByAdminId], references: [id], onDelete: SetNull)
+  earningsEntries OwnerEarningsLedger[]
+
+  @@index([isActive, effectiveFrom, effectiveUntil])
+  @@map("platform_commission_configs")
+}
+
+model OwnerLinkedAccount {
+  id                   String              @id @default(uuid()) @db.Uuid
+  ownerId              String              @unique @map("owner_id") @db.Uuid
+  provider             PaymentProviderType @default(RAZORPAY)
+  razorpayAccountId    String?             @unique @map("razorpay_account_id") @db.VarChar(64)
+  status               LinkedAccountStatus @default(NOT_STARTED)
+  legalBusinessName    String?             @map("legal_business_name") @db.VarChar(180)
+  businessType         String?             @map("business_type") @db.VarChar(64)
+  contactEmail         String?             @map("contact_email") @db.VarChar(320)
+  tncAccepted          Boolean             @default(false) @map("tnc_accepted")
+  routeEnabledSnapshot Boolean             @default(false) @map("route_enabled_snapshot")
+  lastSyncedAt         DateTime?           @map("last_synced_at")
+  statusReason         String?             @map("status_reason") @db.Text
+  metadataJson         Json?               @map("metadata_json")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+
+  owner       User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  settlements OwnerSettlement[]
+
+  @@index([status])
+  @@map("owner_linked_accounts")
+}
+
+model OwnerEarningsLedger {
+  id                    String                @id @default(uuid()) @db.Uuid
+  bookingId             String                @map("booking_id") @db.Uuid
+  paymentRecordId       String                @unique @map("payment_record_id") @db.Uuid
+  ownerId               String                @map("owner_id") @db.Uuid
+  currency              String                @default("INR") @db.VarChar(3)
+  grossAmountPaise      Int                   @map("gross_amount_paise")
+  commissionConfigId    String?               @map("commission_config_id") @db.Uuid
+  commissionAmountPaise Int                   @default(0) @map("commission_amount_paise")
+  commissionLabel       String?               @map("commission_label") @db.VarChar(120)
+  gatewayFeePaise       Int                   @default(0) @map("gateway_fee_paise")
+  gatewayTaxPaise       Int                   @default(0) @map("gateway_tax_paise")
+  refundDeductionPaise  Int                   @default(0) @map("refund_deduction_paise")
+  netEarningsPaise      Int                   @map("net_earnings_paise")
+  transferStatus        OwnerTransferStatus   @default(NOT_INITIATED) @map("transfer_status")
+  settlementStatus      OwnerSettlementStatus @default(NOT_CONFIGURED) @map("settlement_status")
+  eligibleForTransferAt DateTime?             @map("eligible_for_transfer_at")
+  notes                 String?               @db.Text
+  createdAt             DateTime              @default(now()) @map("created_at")
+  updatedAt             DateTime              @updatedAt @map("updated_at")
+
+  booking          Booking                   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  paymentRecord    PaymentRecord             @relation(fields: [paymentRecordId], references: [id], onDelete: Restrict)
+  owner            User                      @relation("OwnerEarnings", fields: [ownerId], references: [id], onDelete: Restrict)
+  commissionConfig PlatformCommissionConfig? @relation(fields: [commissionConfigId], references: [id], onDelete: SetNull)
+  settlements      OwnerSettlement[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([bookingId])
+  @@index([transferStatus, settlementStatus])
+  @@map("owner_earnings_ledger")
+}
+
+model OwnerSettlement {
+  id                    String                @id @default(uuid()) @db.Uuid
+  internalSettlementRef String                @unique @map("internal_settlement_ref") @db.VarChar(36)
+  earningsLedgerId      String                @map("earnings_ledger_id") @db.Uuid
+  ownerId               String                @map("owner_id") @db.Uuid
+  linkedAccountId       String?               @map("linked_account_id") @db.Uuid
+  bookingId             String                @map("booking_id") @db.Uuid
+  paymentRecordId       String                @map("payment_record_id") @db.Uuid
+  amountPaise           Int                   @map("amount_paise")
+  currency              String                @default("INR") @db.VarChar(3)
+  razorpayTransferId    String?               @unique @map("razorpay_transfer_id") @db.VarChar(64)
+  razorpaySettlementId  String?               @map("razorpay_settlement_id") @db.VarChar(64)
+  razorpayReversalId    String?               @unique @map("razorpay_reversal_id") @db.VarChar(64)
+  transferStatus        OwnerTransferStatus   @default(NOT_INITIATED) @map("transfer_status")
+  settlementStatus      OwnerSettlementStatus @default(NOT_CONFIGURED) @map("settlement_status")
+  onHoldUntil           DateTime?             @map("on_hold_until")
+  settledAt             DateTime?             @map("settled_at")
+  reversedAt            DateTime?             @map("reversed_at")
+  failureReason         String?               @map("failure_reason") @db.Text
+  metadataJson          Json?                 @map("metadata_json")
+  createdAt             DateTime              @default(now()) @map("created_at")
+  updatedAt             DateTime              @updatedAt @map("updated_at")
+
+  earningsLedger        OwnerEarningsLedger           @relation(fields: [earningsLedgerId], references: [id], onDelete: Restrict)
+  owner                 User                          @relation("OwnerSettlements", fields: [ownerId], references: [id], onDelete: Restrict)
+  linkedAccount         OwnerLinkedAccount?           @relation(fields: [linkedAccountId], references: [id], onDelete: SetNull)
+  booking               Booking                       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  paymentRecord         PaymentRecord                 @relation(fields: [paymentRecordId], references: [id], onDelete: Restrict)
+  reconciliationRecords PaymentReconciliationRecord[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([transferStatus, settlementStatus])
+  @@index([bookingId])
+  @@map("owner_settlements")
+}
+
+model PaymentReconciliationRecord {
+  id                 String               @id @default(uuid()) @db.Uuid
+  paymentRecordId    String?              @map("payment_record_id") @db.Uuid
+  refundId           String?              @map("refund_id") @db.Uuid
+  settlementId       String?              @map("settlement_id") @db.Uuid
+  bookingId          String?              @map("booking_id") @db.Uuid
+  triggerSource      String               @map("trigger_source") @db.VarChar(32)
+  triggeredByUserId  String?              @map("triggered_by_user_id") @db.Uuid
+  previousState      String               @map("previous_state") @db.VarChar(64)
+  providerState      String               @map("provider_state") @db.VarChar(64)
+  resultingState     String               @map("resulting_state") @db.VarChar(64)
+  status             ReconciliationStatus
+  discrepancyCode    String?              @map("discrepancy_code") @db.VarChar(64)
+  discrepancyDetails String?              @map("discrepancy_details") @db.Text
+  resolutionAction   String?              @map("resolution_action") @db.Text
+  retryCount         Int                  @default(0) @map("retry_count")
+  nextRetryAt        DateTime?            @map("next_retry_at")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+
+  paymentRecord PaymentRecord?   @relation(fields: [paymentRecordId], references: [id], onDelete: SetNull)
+  refund        PaymentRefund?   @relation(fields: [refundId], references: [id], onDelete: SetNull)
+  settlement    OwnerSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  booking       Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  triggeredBy   User?            @relation("ReconciliationActor", fields: [triggeredByUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextRetryAt])
+  @@index([paymentRecordId, createdAt(sort: Desc)])
+  @@index([bookingId])
+  @@map("payment_reconciliation_records")
+}
+
+model PaymentAuditLog {
+  id              String   @id @default(uuid()) @db.Uuid
+  actorUserId     String?  @map("actor_user_id") @db.Uuid
+  actorRole       String?  @map("actor_role") @db.VarChar(24)
+  action          String   @db.VarChar(64)
+  entityType      String   @map("entity_type") @db.VarChar(48)
+  entityId        String   @map("entity_id") @db.VarChar(64)
+  bookingId       String?  @map("booking_id") @db.Uuid
+  paymentRecordId String?  @map("payment_record_id") @db.Uuid
+  summary         String   @db.Text
+  metadataJson    Json?    @map("metadata_json")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("PaymentAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([bookingId, createdAt(sort: Desc)])
+  @@index([paymentRecordId, createdAt(sort: Desc)])
+  @@map("payment_audit_logs")
+}
+
 
 

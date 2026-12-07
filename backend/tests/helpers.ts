@@ -104,6 +104,14 @@ export function createTestPrisma(): PrismaClient {
 }
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
+  await prisma.paymentAuditLog.deleteMany()
+  await prisma.paymentReconciliationRecord.deleteMany()
+  await prisma.ownerSettlement.deleteMany()
+  await prisma.ownerEarningsLedger.deleteMany()
+  await prisma.ownerLinkedAccount.deleteMany()
+  await prisma.platformCommissionConfig.deleteMany()
+  await prisma.paymentRefund.deleteMany()
+  await prisma.paymentWebhookEvent.deleteMany()
   await prisma.bookingStatusHistory.deleteMany()
   await prisma.paymentObligation.deleteMany()
   await prisma.paymentRecord.deleteMany()
@@ -157,7 +165,8 @@ export function createTestHarness(options: {
   emailProvider?: EmailProvider
   mediaStorage?: MediaStorageProvider
   geocoder?: GeocodingProvider
-  rateLimits?: RateLimiterOverrides & { searchMax?: number; verifyMax?: number }
+  paymentProvider?: import('../src/modules/bookings/payment.provider.js').PaymentGatewayProvider
+  rateLimits?: RateLimiterOverrides & { searchMax?: number; verifyMax?: number; paymentMax?: number }
 }) {
   const config = createTestConfig(options.configOverrides)
   const provider = options.emailProvider ?? new InMemoryEmailProvider()
@@ -171,12 +180,25 @@ export function createTestHarness(options: {
     emailService,
     mediaStorage,
     geocoder: options.geocoder ?? new StubGeocodingProvider(),
-    rateLimits: options.rateLimits ?? { ipMax: 200, emailMax: 100, searchMax: 500, verifyMax: 500 },
+    paymentProvider: options.paymentProvider,
+    rateLimits: options.rateLimits ?? {
+      ipMax: 200,
+      emailMax: 100,
+      searchMax: 500,
+      verifyMax: 500,
+      paymentMax: 500,
+    },
   })
 
   return {
     app: bundle.app,
     bookingService: bundle.bookingService,
+    paymentService: bundle.paymentService,
+    refundService: bundle.refundService,
+    earningsService: bundle.earningsService,
+    webhookService: bundle.webhookService,
+    reconciliationService: bundle.reconciliationService,
+    paymentProvider: bundle.paymentProvider,
     realtimeService: bundle.realtimeService,
     jwtService: bundle.jwtService,
     config,

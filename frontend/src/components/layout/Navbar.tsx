@@ -126,6 +126,17 @@ export function Navbar() {
                     My Bookings
                   </Button>
                   <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 px-3 text-xs font-semibold"
+                    onClick={() => {
+                      dispatch(setActiveRole('CUSTOMER'))
+                      navigate('/payments')
+                    }}
+                  >
+                    Payments
+                  </Button>
+                  <Button
                     variant={activeRole === 'CUSTOMER' ? 'outline' : 'ghost'}
                     size="sm"
                     className="h-9 px-3.5 text-xs font-semibold"
@@ -151,6 +162,17 @@ export function Navbar() {
                     }}
                   >
                     Gate &amp; Bookings
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 px-3 text-xs font-semibold"
+                    onClick={() => {
+                      dispatch(setActiveRole('OWNER'))
+                      navigate('/owner/earnings')
+                    }}
+                  >
+                    Earnings
                   </Button>
                   <Button
                     variant={activeRole === 'OWNER' ? 'navy' : 'outline'}

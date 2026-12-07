@@ -382,3 +382,226 @@ export function renderBookingNotificationEmail(
     text,
   }
 }
+
+export type PaymentEmailEventType =
+  | 'CUSTOMER_PAYMENT_INITIATED'
+  | 'CUSTOMER_PAYMENT_SUCCESS'
+  | 'CUSTOMER_PAYMENT_FAILED'
+  | 'CUSTOMER_PAYMENT_PENDING_VERIFICATION'
+  | 'CUSTOMER_PAYMENT_RECEIPT'
+  | 'CUSTOMER_REFUND_INITIATED'
+  | 'CUSTOMER_REFUND_PROCESSED'
+  | 'CUSTOMER_REFUND_FAILED'
+  | 'OWNER_PAYMENT_RECEIVED'
+  | 'OWNER_POST_PARKING_PAID'
+  | 'OWNER_EARNINGS_UPDATED'
+  | 'OWNER_TRANSFER_INITIATED'
+  | 'OWNER_TRANSFER_COMPLETED'
+  | 'OWNER_SETTLEMENT_COMPLETED'
+  | 'OWNER_TRANSFER_FAILED'
+  | 'ADMIN_PAYMENT_EXCEPTION'
+
+export interface PaymentEmailDetails {
+  bookingReference: string
+  receiptReference?: string | null
+  razorpayPaymentId?: string | null
+  razorpayRefundId?: string | null
+  razorpayTransferId?: string | null
+  listingTitle?: string | null
+  amountFormatted: string
+  status: string
+  paymentMethod?: string | null
+  reason?: string | null
+  netEarningsFormatted?: string | null
+  commissionFormatted?: string | null
+  occurredAtIso?: string | null
+}
+
+const PAYMENT_EVENT_COPY: Record<
+  PaymentEmailEventType,
+  { eyebrow: string; heading: string; intro: string; subjectPrefix: string }
+> = {
+  CUSTOMER_PAYMENT_INITIATED: {
+    eyebrow: 'Payment Initiated',
+    heading: 'Razorpay payment order created',
+    intro:
+      'Complete your Razorpay Checkout payment before the reservation hold expires. Your booking confirms once payment capture is verified.',
+    subjectPrefix: 'Parqorbit Payment Initiated',
+  },
+  CUSTOMER_PAYMENT_SUCCESS: {
+    eyebrow: 'Payment Confirmed',
+    heading: 'Your parking payment succeeded',
+    intro:
+      'Razorpay confirmed payment capture for your Parqorbit reservation. Your receipt details are summarized below.',
+    subjectPrefix: 'Parqorbit Payment Confirmed',
+  },
+  CUSTOMER_PAYMENT_FAILED: {
+    eyebrow: 'Payment Failed',
+    heading: 'Your payment attempt was not completed',
+    intro:
+      'Your Razorpay payment attempt failed. You can retry payment from your Parqorbit Bookings or Payments portal while the booking remains eligible.',
+    subjectPrefix: 'Parqorbit Payment Failed',
+  },
+  CUSTOMER_PAYMENT_PENDING_VERIFICATION: {
+    eyebrow: 'Verification Pending',
+    heading: 'Payment authorized — awaiting capture confirmation',
+    intro:
+      'Your payment was authorized and is awaiting final capture verification from Razorpay. No duplicate payment is needed right now.',
+    subjectPrefix: 'Parqorbit Payment Verification Pending',
+  },
+  CUSTOMER_PAYMENT_RECEIPT: {
+    eyebrow: 'Payment Receipt',
+    heading: 'Official Parqorbit payment receipt',
+    intro:
+      'Thank you for parking with Parqorbit. Retain this payment receipt for your records.',
+    subjectPrefix: 'Parqorbit Payment Receipt',
+  },
+  CUSTOMER_REFUND_INITIATED: {
+    eyebrow: 'Refund Initiated',
+    heading: 'Your refund request has been submitted to Razorpay',
+    intro:
+      'We have initiated a refund with Razorpay. We will notify you once Razorpay confirms the refund is processed.',
+    subjectPrefix: 'Parqorbit Refund Initiated',
+  },
+  CUSTOMER_REFUND_PROCESSED: {
+    eyebrow: 'Refund Processed',
+    heading: 'Your refund has been processed',
+    intro:
+      'Razorpay confirmed that your refund has been processed to your original payment method.',
+    subjectPrefix: 'Parqorbit Refund Processed',
+  },
+  CUSTOMER_REFUND_FAILED: {
+    eyebrow: 'Refund Attention Needed',
+    heading: 'Your refund could not be completed automatically',
+    intro:
+      'Razorpay reported a failure processing this refund. Our operations team has been notified for manual resolution.',
+    subjectPrefix: 'Parqorbit Refund Failed',
+  },
+  OWNER_PAYMENT_RECEIVED: {
+    eyebrow: 'Owner Payment Update',
+    heading: 'Customer payment captured for booking',
+    intro:
+      'Verified customer payment has been captured via Razorpay and recorded in your Parqorbit earnings ledger.',
+    subjectPrefix: 'Parqorbit Payment Received',
+  },
+  OWNER_POST_PARKING_PAID: {
+    eyebrow: 'Owner Payment Update',
+    heading: 'Post-parking balance paid by customer',
+    intro:
+      'The customer has settled their post-parking payment obligation via Razorpay. Your earnings ledger has been updated.',
+    subjectPrefix: 'Parqorbit Post-Parking Payment Collected',
+  },
+  OWNER_EARNINGS_UPDATED: {
+    eyebrow: 'Owner Earnings Ledger',
+    heading: 'Your Parqorbit earnings ledger has been updated',
+    intro:
+      'Review the latest captured payment, commission breakdown, and net owner earnings in your Owner Portal.',
+    subjectPrefix: 'Parqorbit Earnings Updated',
+  },
+  OWNER_TRANSFER_INITIATED: {
+    eyebrow: 'Owner Settlement',
+    heading: 'Marketplace transfer initiated via Razorpay Route',
+    intro:
+      'A Razorpay Route transfer has been created for your linked account. Settlement completes once Razorpay settles the transfer.',
+    subjectPrefix: 'Parqorbit Transfer Initiated',
+  },
+  OWNER_TRANSFER_COMPLETED: {
+    eyebrow: 'Owner Settlement',
+    heading: 'Marketplace transfer processed',
+    intro:
+      'Razorpay confirmed your Route transfer has been processed and is queued for bank settlement.',
+    subjectPrefix: 'Parqorbit Transfer Processed',
+  },
+  OWNER_SETTLEMENT_COMPLETED: {
+    eyebrow: 'Owner Settlement',
+    heading: 'Owner settlement completed',
+    intro:
+      'Razorpay confirmed settlement completion for your earnings transfer.',
+    subjectPrefix: 'Parqorbit Settlement Completed',
+  },
+  OWNER_TRANSFER_FAILED: {
+    eyebrow: 'Owner Settlement Exception',
+    heading: 'Marketplace transfer failed',
+    intro:
+      'Razorpay reported a failure on your earnings transfer. Parqorbit administration has been alerted to resolve this.',
+    subjectPrefix: 'Parqorbit Transfer Failed',
+  },
+  ADMIN_PAYMENT_EXCEPTION: {
+    eyebrow: 'Admin Payment Alert',
+    heading: 'Payment reconciliation or settlement exception requires review',
+    intro:
+      'An automated payment safeguard detected an exception that requires administrative review in the Parqorbit Admin Reconciliation console.',
+    subjectPrefix: 'Parqorbit Admin Payment Exception',
+  },
+}
+
+export function renderPaymentNotificationEmail(
+  eventType: PaymentEmailEventType,
+  details: PaymentEmailDetails,
+): RenderedEmail {
+  const copy = PAYMENT_EVENT_COPY[eventType]
+  const subject = `${copy.subjectPrefix} (${details.bookingReference})`
+
+  const rows: Array<[string, string]> = [
+    ['Booking Ref', details.bookingReference],
+    ['Amount', details.amountFormatted],
+    ['Status', details.status],
+  ]
+  if (details.listingTitle) rows.push(['Facility', details.listingTitle])
+  if (details.receiptReference) rows.push(['Receipt Ref', details.receiptReference])
+  if (details.razorpayPaymentId) rows.push(['Razorpay Payment ID', details.razorpayPaymentId])
+  if (details.razorpayRefundId) rows.push(['Razorpay Refund ID', details.razorpayRefundId])
+  if (details.razorpayTransferId) rows.push(['Razorpay Transfer ID', details.razorpayTransferId])
+  if (details.paymentMethod) rows.push(['Method', details.paymentMethod])
+  if (details.commissionFormatted) rows.push(['Platform Commission', details.commissionFormatted])
+  if (details.netEarningsFormatted) rows.push(['Net Owner Earnings', details.netEarningsFormatted])
+  if (details.reason) rows.push(['Details', details.reason])
+  if (details.occurredAtIso) rows.push(['Timestamp (UTC)', details.occurredAtIso])
+
+  const tableHtml = `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
+      ${rows
+        .map(
+          ([label, value]) => `
+        <tr>
+          <td style="padding:4px 0;font-size:13px;color:#64748B;width:165px;">${escapeHtml(label)}</td>
+          <td style="padding:4px 0;font-size:13px;font-weight:700;color:#0F172A;">${escapeHtml(value)}</td>
+        </tr>`,
+        )
+        .join('')}
+    </table>
+    <p style="margin:12px 0 0 0;font-size:12px;color:#64748B;">
+      For your security, Parqorbit emails never include card numbers, bank credentials, secrets, or QR access tokens.
+    </p>
+  `
+
+  const bodyHtml = `
+    <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0D9488;">
+      ${escapeHtml(copy.eyebrow)}
+    </p>
+    <h1 style="margin:0 0 12px 0;font-size:20px;font-weight:800;color:#0F172A;line-height:1.25;">
+      ${escapeHtml(copy.heading)}
+    </h1>
+    <p style="margin:0 0 12px 0;font-size:14px;color:#475569;line-height:1.6;">
+      ${escapeHtml(copy.intro)}
+    </p>
+    ${tableHtml}
+  `
+
+  const text = [
+    `Parqorbit — ${copy.heading}`,
+    '',
+    copy.intro,
+    '',
+    ...rows.map(([label, value]) => `${label}: ${value}`),
+    '',
+    'For your security, Parqorbit emails never include card details, secrets, or QR access tokens.',
+  ].join('\n')
+
+  return {
+    subject,
+    html: wrapLayout(subject, bodyHtml),
+    text,
+  }
+}
+

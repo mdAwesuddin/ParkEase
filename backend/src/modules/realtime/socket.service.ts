@@ -14,12 +14,35 @@ export type BookingRealtimeEventName =
   | 'booking.checked_out'
   | 'parking_session.updated'
 
+export type PaymentRealtimeEventName =
+  | 'payment.initiated'
+  | 'payment.authorized'
+  | 'payment.captured'
+  | 'payment.failed'
+  | 'payment.refunded'
+  | 'payment.obligation_paid'
+  | 'owner.earnings.updated'
+  | 'owner.transfer.updated'
+  | 'owner.settlement.updated'
+
 export interface BookingRealtimePayload {
   bookingId: string
   bookingReference: string
   listingId: string
   status: string
   paymentStatus: string
+  occurredAt: string
+}
+
+export interface PaymentRealtimePayload {
+  bookingId?: string
+  bookingReference?: string
+  paymentRecordId?: string
+  refundId?: string
+  settlementId?: string
+  status: string
+  amountPaise?: number
+  currency?: string
   occurredAt: string
 }
 
@@ -30,7 +53,8 @@ interface AuthenticatedSocketData {
 
 /**
  * Authenticated Socket.IO real-time notification service.
- * Events carry non-PII booking identifiers/statuses so clients refresh authoritative state via RTK Query.
+ * Events carry non-PII booking/payment identifiers and statuses so clients refresh authoritative state via RTK Query.
+ * Socket messages are never treated as authoritative payment confirmation.
  * The backend continues operating seamlessly even if Socket.IO is not attached.
  */
 export class RealtimeService {
@@ -96,6 +120,7 @@ export class RealtimeService {
       void socket.join(`user:${auth.userId}`)
       if (auth.roles.includes(Role.ADMIN)) {
         void socket.join('admin:bookings')
+        void socket.join('admin:payments')
       }
 
       // Authorized subscription to listing-scoped booking updates (only listing owner or ADMIN)
@@ -191,6 +216,28 @@ export class RealtimeService {
       .to(`booking:${params.payload.bookingId}`)
       .to('admin:bookings')
       .emit(params.event, params.payload)
+  }
+
+  emitPaymentEvent(params: {
+    event: PaymentRealtimeEventName
+    customerId?: string | null
+    ownerId?: string | null
+    bookingId?: string | null
+    payload: PaymentRealtimePayload
+  }): void {
+    if (!this.io) return
+
+    let emitter = this.io.to('admin:payments')
+    if (params.customerId) {
+      emitter = emitter.to(`user:${params.customerId}`)
+    }
+    if (params.ownerId) {
+      emitter = emitter.to(`user:${params.ownerId}`)
+    }
+    if (params.bookingId) {
+      emitter = emitter.to(`booking:${params.bookingId}`)
+    }
+    emitter.emit(params.event, params.payload)
   }
 
   async close(): Promise<void> {

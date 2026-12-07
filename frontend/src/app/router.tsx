@@ -89,6 +89,46 @@ const AdminBookingDetailPage = lazy(() =>
     default: m.AdminBookingDetailPage,
   })),
 )
+const CustomerPaymentsPage = lazy(() =>
+  import('@/pages/payments/CustomerPaymentsPage').then((m) => ({
+    default: m.CustomerPaymentsPage,
+  })),
+)
+const OwnerEarningsPage = lazy(() =>
+  import('@/pages/owner/OwnerEarningsPage').then((m) => ({
+    default: m.OwnerEarningsPage,
+  })),
+)
+const OwnerSettlementsPage = lazy(() =>
+  import('@/pages/owner/OwnerSettlementsPage').then((m) => ({
+    default: m.OwnerSettlementsPage,
+  })),
+)
+const AdminPaymentsPage = lazy(() =>
+  import('@/pages/admin/AdminPaymentsPage').then((m) => ({
+    default: m.AdminPaymentsPage,
+  })),
+)
+const AdminPaymentDetailPage = lazy(() =>
+  import('@/pages/admin/AdminPaymentDetailPage').then((m) => ({
+    default: m.AdminPaymentDetailPage,
+  })),
+)
+const AdminRefundsPage = lazy(() =>
+  import('@/pages/admin/AdminRefundsPage').then((m) => ({
+    default: m.AdminRefundsPage,
+  })),
+)
+const AdminSettlementsPage = lazy(() =>
+  import('@/pages/admin/AdminSettlementsPage').then((m) => ({
+    default: m.AdminSettlementsPage,
+  })),
+)
+const AdminReconciliationPage = lazy(() =>
+  import('@/pages/admin/AdminReconciliationPage').then((m) => ({
+    default: m.AdminReconciliationPage,
+  })),
+)
 
 export function AppRouter() {
   return (
@@ -135,6 +175,14 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['CUSTOMER']} loginPath="/user/login">
                   <CustomerBookingDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/payments"
+              element={
+                <ProtectedRoute allowedRoles={['CUSTOMER']} loginPath="/user/login">
+                  <CustomerPaymentsPage />
                 </ProtectedRoute>
               }
             />
@@ -188,6 +236,22 @@ export function AppRouter() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/owner/earnings"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerEarningsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/settlements"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerSettlementsPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected Admin routes (not publicly linked anywhere) */}
             <Route
@@ -227,6 +291,46 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminBookingDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/payments"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminPaymentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/payments/:id"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminPaymentDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/refunds"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminRefundsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/settlements"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminSettlementsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reconciliation"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminReconciliationPage />
                 </ProtectedRoute>
               }
             />

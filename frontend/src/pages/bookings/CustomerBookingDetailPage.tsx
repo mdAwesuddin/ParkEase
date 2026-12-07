@@ -38,6 +38,7 @@ import {
 import { PricingBreakdownCard } from '@/features/bookings/components/PricingBreakdownCard'
 import { QrCodeDisplay } from '@/features/bookings/components/QrCodeDisplay'
 import { formatVehicleTypeLabel } from '@/features/parking/parkingTypes'
+import { RazorpayPayButton } from '@/features/payments/components/RazorpayPayButton'
 
 function toLocalInput(iso: string): string {
   const d = new Date(iso)
@@ -173,15 +174,29 @@ export function CustomerBookingDetailPage() {
                 </div>
               )}
 
-              {booking.status === 'PENDING_PAYMENT' && booking.holdExpiresAt && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
-                  <p className="font-bold">Temporary Reservation Hold Active</p>
-                  <p>
-                    Your parking bay is held until{' '}
-                    <strong>{formatBookingDateTime(booking.holdExpiresAt)}</strong> pending upfront
-                    payment confirmation (Phase 5 gateway integration). Unconfirmed holds expire
-                    automatically.
-                  </p>
+              {booking.status === 'PENDING_PAYMENT' && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-3">
+                  <div className="space-y-1">
+                    <p className="font-bold">Temporary Reservation Hold Active</p>
+                    <p>
+                      {booking.holdExpiresAt ? (
+                        <>
+                          Your parking bay is held until{' '}
+                          <strong>{formatBookingDateTime(booking.holdExpiresAt)}</strong> pending
+                          verified Razorpay payment capture. Unconfirmed holds expire automatically.
+                        </>
+                      ) : (
+                        'Complete verified Razorpay Checkout below to confirm your reservation and unlock your entry QR pass.'
+                      )}
+                    </p>
+                  </div>
+                  <RazorpayPayButton
+                    mode="booking"
+                    targetId={booking.id}
+                    bookingId={booking.id}
+                    amountFormatted={booking.pricing.formattedTotal}
+                    label={`Pay ${booking.pricing.formattedTotal} to Confirm Booking`}
+                  />
                 </div>
               )}
 
@@ -300,16 +315,38 @@ export function CustomerBookingDetailPage() {
                     amountPayableLaterPaise={booking.pricing.amountPayableLaterPaise}
                   />
                   {booking.paymentObligation && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="font-bold text-brand-navy">
-                          Payment Obligation: {booking.paymentObligation.formattedDue}
-                        </p>
-                        {booking.paymentObligation.notes && (
-                          <p className="text-slate-500 mt-0.5">{booking.paymentObligation.notes}</p>
-                        )}
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-brand-navy">
+                            Payment Obligation: {booking.paymentObligation.formattedDue}
+                          </p>
+                          {booking.paymentObligation.notes && (
+                            <p className="text-slate-500 mt-0.5">{booking.paymentObligation.notes}</p>
+                          )}
+                        </div>
+                        <PaymentStatusBadge status={booking.paymentObligation.status} />
                       </div>
-                      <PaymentStatusBadge status={booking.paymentObligation.status} />
+                      {booking.paymentObligation.dueAmountPaise > 0 &&
+                        booking.status !== 'PENDING_PAYMENT' &&
+                        booking.status !== 'CANCELLED' &&
+                        booking.status !== 'EXPIRED' && (
+                          <RazorpayPayButton
+                            mode="obligation"
+                            targetId={booking.paymentObligation.id}
+                            bookingId={booking.id}
+                            amountFormatted={booking.paymentObligation.formattedDue}
+                            label={`Pay Now (${booking.paymentObligation.formattedDue})`}
+                          />
+                        )}
+                      <div className="flex justify-end">
+                        <Link
+                          to="/payments"
+                          className="text-[11px] font-semibold text-brand-teal hover:underline"
+                        >
+                          View Receipts &amp; Refund History →
+                        </Link>
+                      </div>
                     </div>
                   )}
                 </CardContent>

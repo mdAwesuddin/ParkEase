@@ -85,5 +85,8 @@ export interface AdminOverviewResponse {
     approvedListings?: number
     totalBookings?: number
     activeSessions?: number
+    capturedPayments?: number
+    pendingRefunds?: number
+    reconciliationExceptions?: number
   }
 }

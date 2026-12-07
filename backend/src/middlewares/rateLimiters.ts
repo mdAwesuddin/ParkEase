@@ -102,4 +102,29 @@ export function createBookingVerifyRateLimiter(
   })
 }
 
+export function createPaymentRateLimiter(
+  config: AppEnv,
+  overrides: { windowMs?: number; paymentMax?: number } = {},
+) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const paymentMax = overrides.paymentMax ?? config.RATE_LIMIT_PAYMENT_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: paymentMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many payment requests. Please wait a moment before retrying.',
+        },
+      })
+    },
+  })
+}
+
+
 

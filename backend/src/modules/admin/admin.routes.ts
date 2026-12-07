@@ -41,6 +41,9 @@ export function createAdminRouter(deps: {
           approvedListings,
           totalBookings,
           activeSessions,
+          capturedPayments,
+          pendingRefunds,
+          reconciliationExceptions,
         ] = await Promise.all([
           deps.prisma.user.count(),
           deps.prisma.ownerProfile.count({
@@ -55,6 +58,15 @@ export function createAdminRouter(deps: {
           deps.prisma.booking.count(),
           deps.prisma.parkingSession.count({
             where: { status: 'ACTIVE' },
+          }),
+          deps.prisma.paymentRecord.count({
+            where: { attemptStatus: { in: ['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUNDED'] } },
+          }),
+          deps.prisma.paymentRefund.count({
+            where: { status: 'PENDING' },
+          }),
+          deps.prisma.paymentReconciliationRecord.count({
+            where: { status: 'EXCEPTION' },
           }),
         ])
 
@@ -71,6 +83,9 @@ export function createAdminRouter(deps: {
               approvedListings,
               totalBookings,
               activeSessions,
+              capturedPayments,
+              pendingRefunds,
+              reconciliationExceptions,
             },
           },
         })

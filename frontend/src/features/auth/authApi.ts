@@ -144,6 +144,17 @@ export const authApi = createApi({
     'OwnerBookings',
     'OwnerSessions',
     'AdminBookings',
+    'PaymentConfig',
+    'CustomerPayments',
+    'PaymentObligations',
+    'CustomerRefunds',
+    'OwnerEarnings',
+    'OwnerSettlements',
+    'AdminPayments',
+    'AdminRefunds',
+    'AdminSettlements',
+    'AdminReconciliation',
+    'AdminCommissions',
   ],
   endpoints: (builder) => ({
     requestPublicOtp: builder.mutation<

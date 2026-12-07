@@ -7,8 +7,11 @@ import {
   renderBookingNotificationEmail,
   renderOtpEmail,
   renderOwnerVerificationUpdateEmail,
+  renderPaymentNotificationEmail,
   type BookingEmailDetails,
   type BookingEmailEventType,
+  type PaymentEmailDetails,
+  type PaymentEmailEventType,
 } from './email.templates.js'
 
 export class EmailService {
@@ -134,6 +137,61 @@ export class EmailService {
       return true
     } catch (error) {
       logger.error('Non-fatal booking notification email failure', {
+        eventType: params.eventType,
+        bookingReference: params.details.bookingReference,
+        errorMessage: error instanceof Error ? error.message : 'Unknown SMTP error',
+      })
+      return false
+    }
+  }
+
+  /**
+   * Dispatches payment, refund, earnings, settlement, and admin exception emails safely
+   * without corrupting committed financial transactions, with 60s deduplication.
+   */
+  async sendPaymentNotificationSafe(params: {
+    to: string
+    eventType: PaymentEmailEventType
+    details: PaymentEmailDetails
+    dedupeKey?: string
+  }): Promise<boolean> {
+    if (!params.to || !params.to.trim()) return false
+
+    const now = Date.now()
+    const key =
+      params.dedupeKey ??
+      `${params.eventType}:${params.details.bookingReference}:${params.details.razorpayPaymentId ?? params.details.razorpayRefundId ?? params.details.razorpayTransferId ?? 'none'}:${params.to.toLowerCase()}`
+    const prevSent = this.recentNotificationKeys.get(key)
+    if (prevSent && now - prevSent < 60_000) {
+      return false
+    }
+
+    if (this.recentNotificationKeys.size > 500) {
+      for (const [k, ts] of this.recentNotificationKeys.entries()) {
+        if (now - ts >= 60_000) {
+          this.recentNotificationKeys.delete(k)
+        }
+      }
+    }
+
+    const rendered = renderPaymentNotificationEmail(params.eventType, params.details)
+
+    try {
+      const result = await this.provider.sendMail({
+        to: params.to,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      })
+      this.recentNotificationKeys.set(key, now)
+      logger.info('Payment notification email dispatched', {
+        messageId: result.messageId,
+        eventType: params.eventType,
+        bookingReference: params.details.bookingReference,
+      })
+      return true
+    } catch (error) {
+      logger.error('Non-fatal payment notification email failure', {
         eventType: params.eventType,
         bookingReference: params.details.bookingReference,
         errorMessage: error instanceof Error ? error.message : 'Unknown SMTP error',

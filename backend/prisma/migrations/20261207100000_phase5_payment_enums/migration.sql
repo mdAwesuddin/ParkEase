@@ -1,0 +1,8 @@
+-- Phase 5 Step 1: Add enum values in a dedicated transaction before using them as column defaults
+ALTER TYPE "PaymentProviderType" ADD VALUE IF NOT EXISTS 'RAZORPAY';
+ALTER TYPE "PaymentStatus" ADD VALUE IF NOT EXISTS 'CREATED';
+ALTER TYPE "PaymentStatus" ADD VALUE IF NOT EXISTS 'AUTHORIZED';
+ALTER TYPE "PaymentStatus" ADD VALUE IF NOT EXISTS 'CAPTURED';
+ALTER TYPE "PaymentStatus" ADD VALUE IF NOT EXISTS 'CANCELLED';
+ALTER TYPE "PaymentStatus" ADD VALUE IF NOT EXISTS 'PARTIALLY_REFUNDED';
+ALTER TYPE "PaymentStatus" ADD VALUE IF NOT EXISTS 'REQUIRES_REVIEW';

@@ -5,7 +5,8 @@ import { prisma } from './config/prisma.js'
 import { seedParkingAmenities } from './modules/parking/amenities.catalog.js'
 import { logger } from './utils/logger.js'
 
-const { app, bookingService, realtimeService } = createAppWithServices({ config: env, prisma })
+const { app, bookingService, webhookService, reconciliationService, realtimeService } =
+  createAppWithServices({ config: env, prisma })
 
 const httpServer = http.createServer(app)
 realtimeService.attach(httpServer)
@@ -34,16 +35,59 @@ const holdSweepTimer = setInterval(() => {
 }, env.BOOKING_HOLD_SWEEP_INTERVAL_MS)
 holdSweepTimer.unref()
 
+// Phase 5: Durable webhook inbox retry processor
+const webhookWorkerTimer = setInterval(() => {
+  webhookService
+    .processPendingWebhooks()
+    .then((count) => {
+      if (count > 0) {
+        logger.info('Processed queued Razorpay webhook events', { count })
+      }
+    })
+    .catch((error) => {
+      logger.error('Failed to process queued Razorpay webhooks', {
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+      })
+    })
+}, env.WEBHOOK_WORKER_INTERVAL_MS)
+webhookWorkerTimer.unref()
+
+// Phase 5: Bounded scheduled payment/refund/transfer reconciliation sweeper
+const reconciliationTimer = setInterval(() => {
+  reconciliationService
+    .runScheduledReconciliation()
+    .then((summary) => {
+      if (
+        summary.paymentsChecked > 0 ||
+        summary.refundsChecked > 0 ||
+        summary.settlementsChecked > 0
+      ) {
+        logger.info('Scheduled payment reconciliation completed', summary)
+      }
+    })
+    .catch((error) => {
+      logger.error('Scheduled payment reconciliation failed', {
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+      })
+    })
+}, env.PAYMENT_RECONCILE_INTERVAL_MS)
+reconciliationTimer.unref()
+
 httpServer.listen(env.PORT, '127.0.0.1', () => {
   logger.info('Parqorbit backend server listening', {
     port: env.PORT,
     env: env.NODE_ENV,
+    paymentsEnabled: env.PAYMENTS_ENABLED,
+    paymentsMode: env.RAZORPAY_MODE,
+    routeEnabled: env.RAZORPAY_ROUTE_ENABLED,
   })
 })
 
 async function shutdown(signal: string) {
   logger.info('Shutting down Parqorbit backend server', { signal })
   clearInterval(holdSweepTimer)
+  clearInterval(webhookWorkerTimer)
+  clearInterval(reconciliationTimer)
   await realtimeService.close()
   httpServer.close(async () => {
     await prisma.$disconnect()

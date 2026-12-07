@@ -14,6 +14,7 @@
 - **Phase 2:** Backend foundation, Email OTP authentication (Customer, Owner, and unlinked Admin portals), multi-role accounts, JWT + refresh token rotation, RBAC, and Docker Compose (PostgreSQL/PostGIS + Mailpit).
 - **Phase 3:** Owner parking listing management (6-step wizard, coordinates + entrance pin, image uploads with magic-byte validation, vehicle capacities, pricing, structured amenities, overnight operating hours), PostGIS spatial discovery (`/search`, `/parking/:id`), and Admin listing moderation with approval history.
 - **Phase 4:** Full **Parqorbit** rebranding, real-time availability engine with PostgreSQL `FOR UPDATE` row-level concurrency protection, centralized integer-paise INR pricing engine, owner payment policies (`UPFRONT`, `AFTER_PARKING`, `BOTH`), temporary reservation holds + automatic expiration sweeper, idempotent booking creation, single-use cryptographic QR entry passes, owner QR scanner / manual reference verification, check-in/check-out parking sessions with grace-period & overtime calculation, Customer/Owner/Admin booking dashboards, Parqorbit email notifications, and authenticated Socket.IO real-time updates.
+- **Phase 5:** Real **Razorpay Standard Checkout** integration (`RazorpayPaymentGatewayProvider` against official Razorpay REST API v1/v2), server-side order creation for `UPFRONT`, `AFTER_PARKING`, `BOTH`, and overtime obligations, timing-safe HMAC-SHA256 Checkout & raw-body Webhook signature verification (`x-razorpay-event-id` DB deduplication + durable retry + `DEAD_LETTER` recovery), full and partial refunds (`X-Refund-Idempotency` + row-locked bounds), auditable integer-paise Owner Earnings Ledger with configurable platform commission (`0%` unset by default), feature-flagged **Razorpay Route** linked-account & transfer scaffolding (`RAZORPAY_ROUTE_ENABLED=false`), scheduled and admin-triggered Payment Reconciliation, Customer/Owner/Admin payment portals, and Parqorbit payment notifications.
 
 ## Quick Start
 
@@ -24,6 +25,9 @@ docker compose up -d
 # 2. Backend setup, migrations & seed
 cd backend
 cp .env.example .env
+# Optional: configure Razorpay Test Mode keys (PAYMENTS_ENABLED=true, RAZORPAY_MODE=test,
+# RAZORPAY_KEY_ID=rzp_test_..., RAZORPAY_KEY_SECRET=..., RAZORPAY_WEBHOOK_SECRET=...)
+# By default PAYMENTS_ENABLED=false so checkout fails closed safely without live credentials.
 npm install
 npx prisma generate
 npx prisma migrate deploy
@@ -45,3 +49,4 @@ npm run dev
 - `docs/phase-2/` — Authentication, security, and local setup architecture
 - `docs/phase-3/` — Parking listings, PostGIS discovery, and moderation
 - `docs/phase-4/` — Complete Phase 4 booking engine, availability/concurrency, pricing engine, payment policies, holds, QR access, parking sessions, API specification, security, testing, and known limitations
+- `docs/phase-5/` — Complete Phase 5 Razorpay Standard Checkout integration, signature verification, webhook security, payment lifecycle, refunds, owner earnings, Razorpay Route feature flag, reconciliation, database design, API specification, security, testing, Dashboard configuration, deployment checklist, and known limitations
