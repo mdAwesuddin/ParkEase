@@ -129,6 +129,76 @@ const AdminReconciliationPage = lazy(() =>
     default: m.AdminReconciliationPage,
   })),
 )
+const AdminOwnersPage = lazy(() =>
+  import('@/pages/admin/AdminOwnersPage').then((m) => ({
+    default: m.AdminOwnersPage,
+  })),
+)
+const AdminOwnerVerificationQueuePage = lazy(() =>
+  import('@/pages/admin/AdminOwnerVerificationQueuePage').then((m) => ({
+    default: m.AdminOwnerVerificationQueuePage,
+  })),
+)
+const AdminOwnerDetailPage = lazy(() =>
+  import('@/pages/admin/AdminOwnerDetailPage').then((m) => ({
+    default: m.AdminOwnerDetailPage,
+  })),
+)
+const AdminCustomersPage = lazy(() =>
+  import('@/pages/admin/AdminCustomersPage').then((m) => ({
+    default: m.AdminCustomersPage,
+  })),
+)
+const AdminCustomerDetailPage = lazy(() =>
+  import('@/pages/admin/AdminCustomerDetailPage').then((m) => ({
+    default: m.AdminCustomerDetailPage,
+  })),
+)
+const AdminReviewsPage = lazy(() =>
+  import('@/pages/admin/AdminReviewsPage').then((m) => ({
+    default: m.AdminReviewsPage,
+  })),
+)
+const AdminReportsPage = lazy(() =>
+  import('@/pages/admin/AdminReportsPage').then((m) => ({
+    default: m.AdminReportsPage,
+  })),
+)
+const AdminSupportPage = lazy(() =>
+  import('@/pages/admin/AdminSupportPage').then((m) => ({
+    default: m.AdminSupportPage,
+  })),
+)
+const AdminDisputesPage = lazy(() =>
+  import('@/pages/admin/AdminDisputesPage').then((m) => ({
+    default: m.AdminDisputesPage,
+  })),
+)
+const AdminDisputeDetailPage = lazy(() =>
+  import('@/pages/admin/AdminDisputeDetailPage').then((m) => ({
+    default: m.AdminDisputeDetailPage,
+  })),
+)
+const AdminAuditLogsPage = lazy(() =>
+  import('@/pages/admin/AdminAuditLogsPage').then((m) => ({
+    default: m.AdminAuditLogsPage,
+  })),
+)
+const AdminRiskFlagsPage = lazy(() =>
+  import('@/pages/admin/AdminRiskFlagsPage').then((m) => ({
+    default: m.AdminRiskFlagsPage,
+  })),
+)
+const OwnerReviewsPage = lazy(() =>
+  import('@/pages/owner/OwnerReviewsPage').then((m) => ({
+    default: m.OwnerReviewsPage,
+  })),
+)
+const SupportPortalPage = lazy(() =>
+  import('@/pages/support/SupportPortalPage').then((m) => ({
+    default: m.SupportPortalPage,
+  })),
+)
 
 export function AppRouter() {
   return (
@@ -183,6 +253,22 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['CUSTOMER']} loginPath="/user/login">
                   <CustomerPaymentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/support"
+              element={
+                <ProtectedRoute allowedRoles={['CUSTOMER', 'OWNER']} loginPath="/user/login">
+                  <SupportPortalPage defaultTab="tickets" portalLabel="Parqorbit Support Center" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/support/disputes"
+              element={
+                <ProtectedRoute allowedRoles={['CUSTOMER', 'OWNER']} loginPath="/user/login">
+                  <SupportPortalPage defaultTab="disputes" portalLabel="Booking Disputes & Resolution" />
                 </ProtectedRoute>
               }
             />
@@ -252,6 +338,22 @@ export function AppRouter() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/owner/reviews"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerReviewsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/support"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <SupportPortalPage defaultTab="tickets" portalLabel="Owner Support & Disputes" />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Protected Admin routes (not publicly linked anywhere) */}
             <Route
@@ -259,6 +361,54 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminPortalPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/owners"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminOwnersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/owners/verification"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminOwnerVerificationQueuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/owners/:ownerId"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminOwnerDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/owners/:ownerId/verification"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminOwnerDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/customers"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminCustomersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/customers/:customerId"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminCustomerDetailPage />
                 </ProtectedRoute>
               }
             />
@@ -279,6 +429,22 @@ export function AppRouter() {
               }
             />
             <Route
+              path="/admin/reviews"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminReviewsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminReportsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/bookings"
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
@@ -291,6 +457,30 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminBookingDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/support"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminSupportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/disputes"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminDisputesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/disputes/:disputeId"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminDisputeDetailPage />
                 </ProtectedRoute>
               }
             />
@@ -331,6 +521,22 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminReconciliationPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/audit-logs"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminAuditLogsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/risk-flags"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminRiskFlagsPage />
                 </ProtectedRoute>
               }
             />

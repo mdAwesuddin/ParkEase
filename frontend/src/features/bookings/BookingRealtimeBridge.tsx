@@ -20,11 +20,23 @@ const REALTIME_EVENTS = [
   'owner.earnings.updated',
   'owner.transfer.updated',
   'owner.settlement.updated',
+  'owner.verification.submitted',
+  'owner.verification.approved',
+  'owner.verification.rejected',
+  'owner.verification.information_requested',
+  'owner.account.suspended',
+  'owner.account.reactivated',
+  'listing.moderation.updated',
+  'review.created',
+  'review.moderation.updated',
+  'report.created',
+  'support.ticket.updated',
+  'dispute.updated',
 ] as const
 
 /**
- * Authenticated Socket.IO bridge that invalidates RTK Query booking & payment caches
- * whenever real-time booking/session/payment events arrive. Silently degrades if sockets are unavailable.
+ * Authenticated Socket.IO bridge that invalidates RTK Query booking, payment, & trust-ops caches
+ * whenever real-time events arrive. Silently degrades if sockets are unavailable.
  */
 export function BookingRealtimeBridge() {
   const dispatch = useAppDispatch()
@@ -58,6 +70,18 @@ export function BookingRealtimeBridge() {
           'AdminRefunds',
           'AdminSettlements',
           'AdminReconciliation',
+          'OwnerProfile',
+          'AdminOverview',
+          'AdminOwners',
+          'AdminListings',
+          'Reviews',
+          'AdminReviews',
+          'AdminReports',
+          'SupportTickets',
+          'AdminSupportTickets',
+          'Disputes',
+          'AdminDisputes',
+          'AdminRiskFlags',
         ]),
       )
     }

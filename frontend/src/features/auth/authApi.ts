@@ -155,6 +155,19 @@ export const authApi = createApi({
     'AdminSettlements',
     'AdminReconciliation',
     'AdminCommissions',
+    'AdminOverview',
+    'AdminOwners',
+    'OwnerDocuments',
+    'AdminCustomers',
+    'Reviews',
+    'AdminReviews',
+    'AdminReports',
+    'SupportTickets',
+    'AdminSupportTickets',
+    'Disputes',
+    'AdminDisputes',
+    'AdminAuditLogs',
+    'AdminRiskFlags',
   ],
   endpoints: (builder) => ({
     requestPublicOtp: builder.mutation<
@@ -238,15 +251,89 @@ export const authApi = createApi({
       invalidatesTags: ['AuthMe'],
     }),
 
-    getOwnerProfile: builder.query<{ ownerProfile: OwnerProfileDto }, void>({
+    getOwnerProfile: builder.query<
+      {
+        ownerProfile: OwnerProfileDto
+        documents?: Array<{
+          id: string
+          ownerId: string
+          category: string
+          label: string | null
+          originalFileName: string
+          mimeType: string
+          fileSizeBytes: number
+          reviewStatus: string
+          reviewReason: string | null
+          reviewedByEmail: string | null
+          reviewedAt: string | null
+          isActive: boolean
+          replacedByDocumentId: string | null
+          createdAt: string
+        }>
+        reviewHistory?: Array<{
+          id: string
+          action: string
+          previousStatus: string
+          newStatus: string
+          reason: string | null
+          actorEmail: string | null
+          createdAt: string
+        }>
+      },
+      void
+    >({
       query: () => '/owners/profile',
-      transformResponse: (res: ApiSuccessEnvelope<{ ownerProfile: OwnerProfileDto }>) => res.data,
+      transformResponse: (
+        res: ApiSuccessEnvelope<{
+          ownerProfile: OwnerProfileDto
+          documents?: Array<{
+            id: string
+            ownerId: string
+            category: string
+            label: string | null
+            originalFileName: string
+            mimeType: string
+            fileSizeBytes: number
+            reviewStatus: string
+            reviewReason: string | null
+            reviewedByEmail: string | null
+            reviewedAt: string | null
+            isActive: boolean
+            replacedByDocumentId: string | null
+            createdAt: string
+          }>
+          reviewHistory?: Array<{
+            id: string
+            action: string
+            previousStatus: string
+            newStatus: string
+            reason: string | null
+            actorEmail: string | null
+            createdAt: string
+          }>
+        }>,
+      ) => res.data,
       providesTags: ['OwnerProfile'],
     }),
 
     updateOwnerProfile: builder.mutation<
       { ownerProfile: OwnerProfileDto },
-      { displayName?: string; businessName?: string; submitForReview?: boolean }
+      {
+        displayName?: string
+        phone?: string | null
+        businessName?: string
+        businessType?: string | null
+        businessEmail?: string | null
+        businessPhone?: string | null
+        addressLine1?: string | null
+        addressLine2?: string | null
+        city?: string | null
+        state?: string | null
+        country?: string | null
+        postalCode?: string | null
+        businessRegistrationNumber?: string | null
+        submitForReview?: boolean
+      }
     >({
       query: (body) => ({
         url: '/owners/profile',
@@ -254,12 +341,22 @@ export const authApi = createApi({
         body,
       }),
       transformResponse: (res: ApiSuccessEnvelope<{ ownerProfile: OwnerProfileDto }>) => res.data,
-      invalidatesTags: ['AuthMe', 'OwnerProfile'],
+      invalidatesTags: ['AuthMe', 'OwnerProfile', 'AdminOwners'],
     }),
 
-    getAdminOverview: builder.query<AdminOverviewResponse, void>({
-      query: () => '/admin/overview',
+    getAdminOverview: builder.query<
+      AdminOverviewResponse,
+      { dateFrom?: string; dateTo?: string } | void
+    >({
+      query: (params) => {
+        const sp = new URLSearchParams()
+        if (params?.dateFrom) sp.set('dateFrom', params.dateFrom)
+        if (params?.dateTo) sp.set('dateTo', params.dateTo)
+        const qs = sp.toString()
+        return `/admin/overview${qs ? `?${qs}` : ''}`
+      },
       transformResponse: (res: ApiSuccessEnvelope<AdminOverviewResponse>) => res.data,
+      providesTags: ['AdminOverview'],
     }),
   }),
 })

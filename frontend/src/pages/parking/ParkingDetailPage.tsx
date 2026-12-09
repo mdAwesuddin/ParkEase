@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BookingWidget } from '@/features/bookings/components/BookingWidget'
 import { LeafletDiscoveryMap } from '@/features/parking/components/LeafletDiscoveryMap'
 import { useGetPublicParkingDetailQuery } from '@/features/parking/parkingApi'
+import { ListingReviewsSection } from '@/features/trustOps/components/ListingReviewsSection'
 import {
   DAYS_OF_WEEK,
   formatCategoryLabel,
@@ -371,6 +372,7 @@ export function ParkingDetailPage() {
                 Supports {listing.capacities.length} vehicle categor
                 {listing.capacities.length === 1 ? 'y' : 'ies'}
               </div>
+              <ListingReviewsSection listingId={listing.id} />
             </div>
           </div>
         )}

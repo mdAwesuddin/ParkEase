@@ -114,8 +114,9 @@ describe('Phase 5 Integration — Razorpay Order Creation, Checkout Verification
     expect(JSON.stringify(cfgRes.body)).not.toContain(fakeRz.keySecret)
     expect(JSON.stringify(cfgRes.body)).not.toContain(fakeRz.webhookSecret)
 
-    const startTime = new Date(Date.now() + 2 * 60 * 60_000).toISOString()
-    const endTime = new Date(Date.now() + 4 * 60 * 60_000).toISOString()
+    const baseNow = Date.now()
+    const startTime = new Date(baseNow + 2 * 60 * 60_000).toISOString()
+    const endTime = new Date(baseNow + 4 * 60 * 60_000).toISOString()
 
     const bookRes = await request(app)
       .post('/api/v1/bookings')

@@ -605,3 +605,101 @@ export function renderPaymentNotificationEmail(
   }
 }
 
+
+// ============================================================================
+// PHASE 6 – MARKETPLACE TRUST & OPERATIONS EMAIL TEMPLATES
+// ============================================================================
+
+export type TrustOpsEmailEventType =
+  | 'OWNER_VERIFICATION_SUBMITTED'
+  | 'OWNER_VERIFICATION_APPROVED'
+  | 'OWNER_VERIFICATION_REJECTED'
+  | 'OWNER_VERIFICATION_INFO_REQUESTED'
+  | 'OWNER_DOCUMENT_REJECTED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ACCOUNT_REACTIVATED'
+  | 'LISTING_MODERATION_DECISION'
+  | 'OWNER_NEW_REVIEW'
+  | 'CUSTOMER_REVIEW_MODERATED'
+  | 'SUPPORT_TICKET_CREATED'
+  | 'SUPPORT_TICKET_REPLY'
+  | 'SUPPORT_TICKET_RESOLVED'
+  | 'DISPUTE_CREATED'
+  | 'DISPUTE_UPDATED'
+  | 'DISPUTE_RESOLVED'
+  | 'ADMIN_NEW_OWNER_SUBMISSION'
+  | 'ADMIN_NEW_REPORT'
+  | 'ADMIN_NEW_SUPPORT_TICKET'
+  | 'ADMIN_NEW_DISPUTE'
+  | 'ADMIN_RISK_FLAG_ELEVATED'
+
+export interface TrustOpsEmailDetails {
+  subject: string
+  heading: string
+  summary: string
+  reference?: string
+  status?: string
+  reason?: string
+}
+
+export function renderTrustOpsNotificationEmail(
+  eventType: TrustOpsEmailEventType,
+  details: TrustOpsEmailDetails,
+): RenderedEmail {
+  const subject = details.subject.startsWith('Parqorbit')
+    ? details.subject
+    : `Parqorbit — ${details.subject}`
+
+  const rows: Array<[string, string]> = []
+  if (details.reference) rows.push(['Reference', details.reference])
+  if (details.status) rows.push(['Status', details.status])
+  if (details.reason) rows.push(['Details', details.reason])
+  rows.push(['Event', eventType])
+
+  const tableHtml =
+    rows.length > 0
+      ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
+      ${rows
+        .map(
+          ([label, value]) => `
+        <tr>
+          <td style="padding:4px 0;font-size:13px;color:#64748B;width:140px;vertical-align:top;">${escapeHtml(label)}</td>
+          <td style="padding:4px 0;font-size:13px;font-weight:700;color:#0F172A;vertical-align:top;">${escapeHtml(value)}</td>
+        </tr>`,
+        )
+        .join('')}
+    </table>`
+      : ''
+
+  const bodyHtml = `
+    <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0D9488;">
+      Parqorbit Trust &amp; Operations
+    </p>
+    <h1 style="margin:0 0 12px 0;font-size:20px;font-weight:800;color:#0F172A;line-height:1.25;">
+      ${escapeHtml(details.heading)}
+    </h1>
+    <p style="margin:0 0 12px 0;font-size:14px;color:#475569;line-height:1.6;">
+      ${escapeHtml(details.summary)}
+    </p>
+    ${tableHtml}
+    <p style="margin:12px 0 0 0;font-size:12px;color:#64748B;">
+      Sign in to your Parqorbit portal to view full details. For security, Parqorbit emails never include private verification documents, internal notes, or credentials.
+    </p>
+  `
+
+  const text = [
+    `Parqorbit — ${details.heading}`,
+    '',
+    details.summary,
+    '',
+    ...rows.map(([label, value]) => `${label}: ${value}`),
+    '',
+    'Sign in to your Parqorbit portal for full details.',
+  ].join('\n')
+
+  return {
+    subject,
+    html: wrapLayout(subject, bodyHtml),
+    text,
+  }
+}

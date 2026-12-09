@@ -29,6 +29,10 @@ import {
   useSuspendAdminListingMutation,
 } from '@/features/parking/parkingApi'
 import {
+  useAdminReinstateListingMutation,
+  useAdminRequestListingCorrectionsMutation,
+} from '@/features/trustOps/trustOpsApi'
+import {
   DAYS_OF_WEEK,
   LISTING_STATUS_META,
   formatCategoryLabel,
@@ -45,6 +49,9 @@ export function AdminListingDetailPage() {
   const [approveListing, { isLoading: isApproving }] = useApproveAdminListingMutation()
   const [rejectListing, { isLoading: isRejecting }] = useRejectAdminListingMutation()
   const [suspendListing, { isLoading: isSuspending }] = useSuspendAdminListingMutation()
+  const [requestCorrections, { isLoading: isRequestingCorrections }] =
+    useAdminRequestListingCorrectionsMutation()
+  const [reinstateListing, { isLoading: isReinstating }] = useAdminReinstateListingMutation()
   const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
 
   const [approveNote, setApproveNote] = useState('')
@@ -53,7 +60,8 @@ export function AdminListingDetailPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const listing = data?.listing
-  const isBusy = isApproving || isRejecting || isSuspending
+  const isBusy =
+    isApproving || isRejecting || isSuspending || isRequestingCorrections || isReinstating
 
   const handleLogout = async () => {
     try {
@@ -89,6 +97,40 @@ export function AdminListingDetailPage() {
       await rejectListing({ id, reason: moderationReason.trim() }).unwrap()
       setModerationReason('')
       setFeedback('Listing rejected with feedback recorded in approval history.')
+    } catch (err) {
+      setErrorMessage(extractApiError(err).message)
+    }
+  }
+
+  const handleRequestCorrections = async () => {
+    if (!id) return
+    setFeedback(null)
+    setErrorMessage(null)
+    if (moderationReason.trim().length < 5) {
+      setErrorMessage('Please explain what corrections are required (min 5 characters).')
+      return
+    }
+    try {
+      await requestCorrections({ id, reason: moderationReason.trim() }).unwrap()
+      setModerationReason('')
+      setFeedback('Corrections requested and owner notified.')
+    } catch (err) {
+      setErrorMessage(extractApiError(err).message)
+    }
+  }
+
+  const handleReinstate = async () => {
+    if (!id) return
+    setFeedback(null)
+    setErrorMessage(null)
+    if (moderationReason.trim().length < 5) {
+      setErrorMessage('Please provide a reinstatement reason (min 5 characters).')
+      return
+    }
+    try {
+      await reinstateListing({ id, reason: moderationReason.trim() }).unwrap()
+      setModerationReason('')
+      setFeedback('Suspended listing reinstated and republished.')
     } catch (err) {
       setErrorMessage(extractApiError(err).message)
     }
@@ -448,22 +490,52 @@ export function AdminListingDetailPage() {
                     />
                     <div className="grid grid-cols-1 gap-2">
                       {listing.status !== 'DRAFT' && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            disabled={isBusy}
+                            onClick={() => void handleRequestCorrections()}
+                          >
+                            {isRequestingCorrections ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <AlertTriangle className="h-4 w-4 text-amber-600" />
+                            )}
+                            Request Corrections
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full border-red-200 text-red-700 hover:bg-red-50"
+                            disabled={isBusy}
+                            onClick={() => void handleReject()}
+                          >
+                            {isRejecting ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <XCircle className="h-4 w-4" />
+                            )}
+                            Reject Listing
+                          </Button>
+                        </>
+                      )}
+                      {listing.status === 'SUSPENDED' ? (
                         <Button
                           type="button"
-                          variant="outline"
-                          className="w-full border-red-200 text-red-700 hover:bg-red-50"
+                          className="w-full"
                           disabled={isBusy}
-                          onClick={() => void handleReject()}
+                          onClick={() => void handleReinstate()}
                         >
-                          {isRejecting ? (
+                          {isReinstating ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
-                            <XCircle className="h-4 w-4" />
+                            <CheckCircle2 className="h-4 w-4" />
                           )}
-                          Reject Listing
+                          Reinstate Listing
                         </Button>
-                      )}
-                      {listing.status !== 'SUSPENDED' && (
+                      ) : (
                         <Button
                           type="button"
                           variant="navy"

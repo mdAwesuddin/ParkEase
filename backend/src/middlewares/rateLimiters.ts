@@ -126,5 +126,53 @@ export function createPaymentRateLimiter(
   })
 }
 
+export function createReportRateLimiter(
+  config: AppEnv,
+  overrides: { windowMs?: number; reportMax?: number } = {},
+) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const reportMax = overrides.reportMax ?? config.RATE_LIMIT_REPORT_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: reportMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many report submissions. Please try again later.',
+        },
+      })
+    },
+  })
+}
+
+export function createSupportRateLimiter(
+  config: AppEnv,
+  overrides: { windowMs?: number; supportMax?: number } = {},
+) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const supportMax = overrides.supportMax ?? config.RATE_LIMIT_SUPPORT_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: supportMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many support or dispute requests. Please wait before submitting again.',
+        },
+      })
+    },
+  })
+}
+
 
 

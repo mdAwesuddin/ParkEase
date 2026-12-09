@@ -11,6 +11,10 @@ import type { EmailMessage, EmailProvider } from '../src/modules/email/email.pro
 import { EmailService } from '../src/modules/email/email.service.js'
 import type { GeocodingProvider, GeocodingResult } from '../src/modules/geocoding/geocoding.provider.js'
 import { LocalDiskStorageProvider, type MediaStorageProvider } from '../src/modules/media/media.storage.js'
+import {
+  LocalPrivateDiskStorageProvider,
+  type PrivateDocumentStorageProvider,
+} from '../src/modules/media/privateDocument.storage.js'
 import { seedParkingAmenities } from '../src/modules/parking/amenities.catalog.js'
 import { CSRF_COOKIE_NAME, REFRESH_COOKIE_NAME } from '../src/modules/sessions/cookie.utils.js'
 
@@ -28,6 +32,12 @@ export const SAMPLE_PNG_BUFFER = Buffer.from(
 export const SAMPLE_JPEG_BUFFER = Buffer.from(
   'ffd8ffe000104a46494600010101004800480000ffdb0043000302020302020303030304030304050805050404050a070706080c0a0c0c0b0a0b0b0d0e12100d0e110e0b0b1016101113141515150c0f171816141812141514ffd9',
   'hex',
+)
+
+// Valid minimal PDF buffer (passes %PDF- magic-byte validation)
+export const SAMPLE_PDF_BUFFER = Buffer.from(
+  '%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n',
+  'utf8',
 )
 
 export function createTestConfig(overrides: Partial<NodeJS.ProcessEnv> = {}): AppEnv {
@@ -104,6 +114,25 @@ export function createTestPrisma(): PrismaClient {
 }
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
+  // Phase 6 tables first
+  await prisma.adminAuditLog.deleteMany()
+  await prisma.operationalRiskFlag.deleteMany()
+  await prisma.disputeStatusHistory.deleteMany()
+  await prisma.disputeEvidence.deleteMany()
+  await prisma.disputeMessage.deleteMany()
+  await prisma.bookingDispute.deleteMany()
+  await prisma.supportTicketAttachment.deleteMany()
+  await prisma.supportTicketMessage.deleteMany()
+  await prisma.supportTicket.deleteMany()
+  await prisma.marketplaceReport.deleteMany()
+  await prisma.reviewModerationAction.deleteMany()
+  await prisma.ownerReviewResponse.deleteMany()
+  await prisma.customerReview.deleteMany()
+  await prisma.userAccountAction.deleteMany()
+  await prisma.ownerVerificationReview.deleteMany()
+  await prisma.ownerVerificationDocument.deleteMany()
+  await prisma.ownerVerificationSubmission.deleteMany()
+  // Phase 5 tables
   await prisma.paymentAuditLog.deleteMany()
   await prisma.paymentReconciliationRecord.deleteMany()
   await prisma.ownerSettlement.deleteMany()
@@ -112,6 +141,7 @@ export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.platformCommissionConfig.deleteMany()
   await prisma.paymentRefund.deleteMany()
   await prisma.paymentWebhookEvent.deleteMany()
+  // Phase 4–2 tables
   await prisma.bookingStatusHistory.deleteMany()
   await prisma.paymentObligation.deleteMany()
   await prisma.paymentRecord.deleteMany()
@@ -164,9 +194,16 @@ export function createTestHarness(options: {
   configOverrides?: Partial<NodeJS.ProcessEnv>
   emailProvider?: EmailProvider
   mediaStorage?: MediaStorageProvider
+  privateDocumentStorage?: PrivateDocumentStorageProvider
   geocoder?: GeocodingProvider
   paymentProvider?: import('../src/modules/bookings/payment.provider.js').PaymentGatewayProvider
-  rateLimits?: RateLimiterOverrides & { searchMax?: number; verifyMax?: number; paymentMax?: number }
+  rateLimits?: RateLimiterOverrides & {
+    searchMax?: number
+    verifyMax?: number
+    paymentMax?: number
+    reportMax?: number
+    supportMax?: number
+  }
 }) {
   const config = createTestConfig(options.configOverrides)
   const provider = options.emailProvider ?? new InMemoryEmailProvider()
@@ -174,11 +211,15 @@ export function createTestHarness(options: {
   const mediaStorage =
     options.mediaStorage ??
     new LocalDiskStorageProvider(path.join(os.tmpdir(), 'parkease-test-uploads'), '/uploads')
+  const privateDocumentStorage =
+    options.privateDocumentStorage ??
+    new LocalPrivateDiskStorageProvider(path.join(os.tmpdir(), 'parkease-test-private-docs'))
   const bundle = createAppWithServices({
     config,
     prisma: options.prisma,
     emailService,
     mediaStorage,
+    privateDocumentStorage,
     geocoder: options.geocoder ?? new StubGeocodingProvider(),
     paymentProvider: options.paymentProvider,
     rateLimits: options.rateLimits ?? {
@@ -187,6 +228,8 @@ export function createTestHarness(options: {
       searchMax: 500,
       verifyMax: 500,
       paymentMax: 500,
+      reportMax: 500,
+      supportMax: 500,
     },
   })
 

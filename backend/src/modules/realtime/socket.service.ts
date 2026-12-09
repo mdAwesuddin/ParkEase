@@ -25,6 +25,20 @@ export type PaymentRealtimeEventName =
   | 'owner.transfer.updated'
   | 'owner.settlement.updated'
 
+export type TrustOpsRealtimeEventName =
+  | 'owner.verification.submitted'
+  | 'owner.verification.approved'
+  | 'owner.verification.rejected'
+  | 'owner.verification.information_requested'
+  | 'owner.account.suspended'
+  | 'owner.account.reactivated'
+  | 'listing.moderation.updated'
+  | 'review.created'
+  | 'review.moderation.updated'
+  | 'report.created'
+  | 'support.ticket.updated'
+  | 'dispute.updated'
+
 export interface BookingRealtimePayload {
   bookingId: string
   bookingReference: string
@@ -43,6 +57,14 @@ export interface PaymentRealtimePayload {
   status: string
   amountPaise?: number
   currency?: string
+  occurredAt: string
+}
+
+export interface TrustOpsRealtimePayload {
+  entityType: string
+  entityId: string
+  status?: string
+  reference?: string
   occurredAt: string
 }
 
@@ -121,6 +143,7 @@ export class RealtimeService {
       if (auth.roles.includes(Role.ADMIN)) {
         void socket.join('admin:bookings')
         void socket.join('admin:payments')
+        void socket.join('admin:operations')
       }
 
       // Authorized subscription to listing-scoped booking updates (only listing owner or ADMIN)
@@ -238,6 +261,26 @@ export class RealtimeService {
       emitter = emitter.to(`booking:${params.bookingId}`)
     }
     emitter.emit(params.event, params.payload)
+  }
+
+  emitTrustOpsEvent(params: {
+    event: TrustOpsRealtimeEventName
+    userIds?: Array<string | null | undefined>
+    notifyAdmins?: boolean
+    payload: TrustOpsRealtimePayload
+  }): void {
+    if (!this.io) return
+
+    const rooms = new Set<string>()
+    if (params.notifyAdmins !== false) {
+      rooms.add('admin:operations')
+    }
+    for (const userId of params.userIds ?? []) {
+      if (userId) rooms.add(`user:${userId}`)
+    }
+    if (rooms.size === 0) return
+
+    this.io.to([...rooms]).emit(params.event, params.payload)
   }
 
   async close(): Promise<void> {

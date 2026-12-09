@@ -39,6 +39,7 @@ import { PricingBreakdownCard } from '@/features/bookings/components/PricingBrea
 import { QrCodeDisplay } from '@/features/bookings/components/QrCodeDisplay'
 import { formatVehicleTypeLabel } from '@/features/parking/parkingTypes'
 import { RazorpayPayButton } from '@/features/payments/components/RazorpayPayButton'
+import { BookingTrustActions } from '@/features/trustOps/components/BookingTrustActions'
 
 function toLocalInput(iso: string): string {
   const d = new Date(iso)
@@ -520,6 +521,8 @@ export function CustomerBookingDetailPage() {
                   </CardContent>
                 </Card>
               )}
+
+              <BookingTrustActions bookingId={booking.id} bookingStatus={booking.status} />
             </div>
           </div>
         )}

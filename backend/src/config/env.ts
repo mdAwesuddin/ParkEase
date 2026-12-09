@@ -70,6 +70,20 @@ const envSchema = z
     WEBHOOK_WORKER_INTERVAL_MS: z.coerce.number().int().min(2000).max(300000).default(10000),
     RATE_LIMIT_PAYMENT_MAX: z.coerce.number().int().positive().default(60),
     ADMIN_ALERT_EMAIL: z.string().trim().optional().default(''),
+
+    // Phase 6: Marketplace Trust & Operations (Private Docs, Reviews, Risk Rules, Rate Limits)
+    PRIVATE_UPLOAD_DIR: z.string().default('private-storage'),
+    MAX_PRIVATE_DOCUMENT_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+    OWNER_REQUIRED_DOC_CATEGORIES: z.string().trim().optional().default(''),
+    REQUIRE_VERIFIED_OWNER_FOR_LISTING_APPROVAL: booleanEnv.default(false),
+    REVIEWS_REQUIRE_MODERATION: booleanEnv.default(false),
+    REVIEW_EDIT_WINDOW_HOURS: z.coerce.number().int().min(0).max(720).default(72),
+    RATE_LIMIT_REPORT_MAX: z.coerce.number().int().positive().default(20),
+    RATE_LIMIT_SUPPORT_MAX: z.coerce.number().int().positive().default(40),
+    RISK_CANCELLATION_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
+    RISK_FAILED_PAYMENT_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
+    RISK_REPORT_THRESHOLD: z.coerce.number().int().min(1).max(100).default(3),
+    RISK_NO_SHOW_THRESHOLD: z.coerce.number().int().min(1).max(100).default(3),
   })
   .superRefine((val, ctx) => {
     if (val.RAZORPAY_ROUTE_ENABLED && !val.PAYMENTS_ENABLED) {

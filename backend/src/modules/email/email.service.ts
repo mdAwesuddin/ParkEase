@@ -8,10 +8,13 @@ import {
   renderOtpEmail,
   renderOwnerVerificationUpdateEmail,
   renderPaymentNotificationEmail,
+  renderTrustOpsNotificationEmail,
   type BookingEmailDetails,
   type BookingEmailEventType,
   type PaymentEmailDetails,
   type PaymentEmailEventType,
+  type TrustOpsEmailDetails,
+  type TrustOpsEmailEventType,
 } from './email.templates.js'
 
 export class EmailService {
@@ -194,6 +197,61 @@ export class EmailService {
       logger.error('Non-fatal payment notification email failure', {
         eventType: params.eventType,
         bookingReference: params.details.bookingReference,
+        errorMessage: error instanceof Error ? error.message : 'Unknown SMTP error',
+      })
+      return false
+    }
+  }
+
+  /**
+   * Dispatches Phase 6 Trust & Operations notifications safely without breaking
+   * primary DB transactions, with 60-second deduplication and no sensitive leakage.
+   */
+  async sendTrustOpsNotificationSafe(params: {
+    to: string
+    eventType: TrustOpsEmailEventType
+    details: TrustOpsEmailDetails
+    dedupeKey?: string
+  }): Promise<boolean> {
+    if (!params.to || !params.to.trim()) return false
+
+    const now = Date.now()
+    const key =
+      params.dedupeKey ??
+      `${params.eventType}:${params.details.reference ?? 'none'}:${params.to.toLowerCase()}`
+    const prevSent = this.recentNotificationKeys.get(key)
+    if (prevSent && now - prevSent < 60_000) {
+      return false
+    }
+
+    if (this.recentNotificationKeys.size > 500) {
+      for (const [k, ts] of this.recentNotificationKeys.entries()) {
+        if (now - ts >= 60_000) {
+          this.recentNotificationKeys.delete(k)
+        }
+      }
+    }
+
+    const rendered = renderTrustOpsNotificationEmail(params.eventType, params.details)
+
+    try {
+      const result = await this.provider.sendMail({
+        to: params.to,
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+      })
+      this.recentNotificationKeys.set(key, now)
+      logger.info('Trust & operations notification email dispatched', {
+        messageId: result.messageId,
+        eventType: params.eventType,
+        reference: params.details.reference,
+      })
+      return true
+    } catch (error) {
+      logger.error('Non-fatal trust & operations notification email failure', {
+        eventType: params.eventType,
+        reference: params.details.reference,
         errorMessage: error instanceof Error ? error.message : 'Unknown SMTP error',
       })
       return false

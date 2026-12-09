@@ -26,4 +26,4 @@ pnpm-debug.log*
 
 # Local uploaded media
 backend/uploads/
-
+backend/private-uploads/

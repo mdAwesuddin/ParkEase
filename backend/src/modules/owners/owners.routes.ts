@@ -1,24 +1,35 @@
-import { OwnerVerificationStatus, Role, type PrismaClient } from '@prisma/client'
-import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
-import { z } from 'zod'
+import { Role, type PrismaClient } from '@prisma/client'
+import {
+  Router,
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express'
+import multer from 'multer'
+import type { z } from 'zod'
 import { validateBody } from '../../middlewares/validate.js'
 import { AppError } from '../../utils/AppError.js'
-
-// Strict object schema rejects unknown fields such as ownerVerificationStatus to prevent self-approval
-const updateOwnerProfileSchema = z
-  .object({
-    displayName: z.string().trim().min(1, 'Display name is required.').max(120).optional(),
-    businessName: z.string().trim().min(1, 'Business name is required.').max(180).optional(),
-    submitForReview: z.boolean().optional(),
-  })
-  .strict()
+import type { OwnerAndCustomerManagementService } from '../trust-ops/ownerManagement.service.js'
+import type { ReviewsAndReportsService } from '../trust-ops/reviewsAndReports.service.js'
+import {
+  ownerProfileExtendedUpdateSchema,
+  uploadOwnerDocumentSchema,
+} from '../trust-ops/trustOps.validators.js'
 
 export function createOwnersRouter(deps: {
   prisma: PrismaClient
   authenticate: RequestHandler
   authorize: (...roles: Role[]) => RequestHandler
+  ownerManagementService: OwnerAndCustomerManagementService
+  reviewsAndReportsService: ReviewsAndReportsService
+  maxDocumentBytes: number
 }): Router {
   const router = Router()
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: deps.maxDocumentBytes, files: 1 },
+  })
 
   router.get(
     '/profile',
@@ -26,29 +37,8 @@ export function createOwnersRouter(deps: {
     deps.authorize(Role.OWNER),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const userId = req.auth!.userId
-        const profile = await deps.prisma.ownerProfile.findUnique({
-          where: { userId },
-        })
-
-        if (!profile) {
-          throw new AppError(404, 'NOT_FOUND', 'Owner profile not found.')
-        }
-
-        res.status(200).json({
-          success: true,
-          data: {
-            ownerProfile: {
-              id: profile.id,
-              userId: profile.userId,
-              displayName: profile.displayName,
-              businessName: profile.businessName,
-              ownerVerificationStatus: profile.ownerVerificationStatus,
-              createdAt: profile.createdAt.toISOString(),
-              updatedAt: profile.updatedAt.toISOString(),
-            },
-          },
-        })
+        const data = await deps.ownerManagementService.getOwnerProfileSelf(req.auth!.userId)
+        res.status(200).json({ success: true, data })
       } catch (error) {
         next(error)
       }
@@ -59,70 +49,115 @@ export function createOwnersRouter(deps: {
     '/profile',
     deps.authenticate,
     deps.authorize(Role.OWNER),
-    validateBody(updateOwnerProfileSchema),
+    validateBody(ownerProfileExtendedUpdateSchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const userId = req.auth!.userId
-        const input = req.body as z.infer<typeof updateOwnerProfileSchema>
+        const data = await deps.ownerManagementService.updateOwnerProfileSelf(
+          req.auth!.userId,
+          req.body as z.infer<typeof ownerProfileExtendedUpdateSchema>,
+        )
+        res.status(200).json({ success: true, data })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
 
-        const existing = await deps.prisma.ownerProfile.findUnique({
-          where: { userId },
-        })
+  // Private owner verification documents (never publicly exposed)
+  router.get(
+    '/documents',
+    deps.authenticate,
+    deps.authorize(Role.OWNER),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const documents = await deps.ownerManagementService.listOwnerDocuments(req.auth!.userId)
+        res.status(200).json({ success: true, data: { documents } })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
 
-        if (!existing) {
-          throw new AppError(404, 'NOT_FOUND', 'Owner profile not found.')
+  router.post(
+    '/documents',
+    deps.authenticate,
+    deps.authorize(Role.OWNER),
+    (req, res, next) => {
+      upload.single('file')(req, res, (err: unknown) => {
+        if (!err) {
+          next()
+          return
         }
-
-        const nextDisplayName = input.displayName ?? existing.displayName
-        const nextBusinessName = input.businessName ?? existing.businessName
-        let nextStatus = existing.ownerVerificationStatus
-
-        if (input.submitForReview) {
-          if (
-            existing.ownerVerificationStatus !== OwnerVerificationStatus.INCOMPLETE &&
-            existing.ownerVerificationStatus !== OwnerVerificationStatus.REJECTED
-          ) {
-            throw new AppError(
-              400,
-              'VALIDATION_ERROR',
-              `Cannot submit owner profile for review while status is ${existing.ownerVerificationStatus}.`,
-            )
-          }
-
-          if (!nextDisplayName?.trim() || !nextBusinessName?.trim()) {
-            throw new AppError(
-              400,
-              'VALIDATION_ERROR',
-              'Both displayName and businessName are required before submitting for review.',
-            )
-          }
-
-          nextStatus = OwnerVerificationStatus.PENDING_REVIEW
+        if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+          next(new AppError(400, 'FILE_TOO_LARGE', 'Document exceeds maximum allowed size.'))
+          return
         }
-
-        const updated = await deps.prisma.ownerProfile.update({
-          where: { userId },
-          data: {
-            displayName: nextDisplayName,
-            businessName: nextBusinessName,
-            ownerVerificationStatus: nextStatus,
-          },
+        next(new AppError(400, 'UPLOAD_ERROR', 'Unable to process uploaded verification document.'))
+      })
+    },
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!req.file) {
+          throw new AppError(400, 'FILE_REQUIRED', 'Verification document file is required.')
+        }
+        const parsed = uploadOwnerDocumentSchema.safeParse(req.body)
+        if (!parsed.success) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Invalid document metadata.', {
+            fieldErrors: parsed.error.flatten().fieldErrors,
+          })
+        }
+        const doc = await deps.ownerManagementService.uploadOwnerDocument({
+          ownerId: req.auth!.userId,
+          category: parsed.data.category,
+          label: parsed.data.label,
+          replacesDocumentId: parsed.data.replacesDocumentId,
+          file: req.file,
         })
+        res.status(201).json({ success: true, data: { document: doc } })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
 
-        res.status(200).json({
-          success: true,
-          data: {
-            ownerProfile: {
-              id: updated.id,
-              userId: updated.userId,
-              displayName: updated.displayName,
-              businessName: updated.businessName,
-              ownerVerificationStatus: updated.ownerVerificationStatus,
-              createdAt: updated.createdAt.toISOString(),
-              updatedAt: updated.updatedAt.toISOString(),
-            },
-          },
+  router.get(
+    '/documents/:documentId',
+    deps.authenticate,
+    deps.authorize(Role.OWNER),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const file = await deps.ownerManagementService.downloadOwnerDocument({
+          documentId: String(req.params.documentId),
+          actorUserId: req.auth!.userId,
+          isAdmin: false,
         })
+        res.setHeader('Content-Type', file.mimeType)
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        res.setHeader('Cache-Control', 'private, no-store, max-age=0')
+        const disposition = req.query.preview === 'true' ? 'inline' : 'attachment'
+        const safeName = file.originalFileName.replace(/["\\\r\n]/g, '_')
+        res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`)
+        res.status(200).send(file.buffer)
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  // Owner reviews across all their listings
+  router.get(
+    '/reviews',
+    deps.authenticate,
+    deps.authorize(Role.OWNER),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const page = Math.max(1, Number(req.query.page) || 1)
+        const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20))
+        const data = await deps.reviewsAndReportsService.listOwnerReviews(req.auth!.userId, {
+          page,
+          limit,
+        })
+        res.status(200).json({ success: true, data })
       } catch (error) {
         next(error)
       }

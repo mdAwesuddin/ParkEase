@@ -191,6 +191,20 @@ export function Navbar() {
               <Button
                 variant="ghost"
                 size="sm"
+                className="h-9 px-3 text-xs font-semibold"
+                onClick={() => {
+                  if (hasOwner && activeRole === 'OWNER') {
+                    navigate('/owner/support')
+                  } else {
+                    navigate('/support')
+                  }
+                }}
+              >
+                Support
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 className="h-9 px-3 text-xs font-semibold text-slate-600"
                 disabled={isLoggingOut}
                 onClick={() => void handleLogout()}
@@ -316,6 +330,20 @@ export function Navbar() {
                         My Listings
                       </Button>
                     )}
+                    <Button
+                      variant="outline"
+                      className="w-full justify-center sm:col-span-2"
+                      onClick={() => {
+                        setMobileOpen(false)
+                        if (hasOwner && activeRole === 'OWNER') {
+                          navigate('/owner/support')
+                        } else {
+                          navigate('/support')
+                        }
+                      }}
+                    >
+                      Support &amp; Disputes
+                    </Button>
                     <Button
                       variant="ghost"
                       className="w-full justify-center sm:col-span-2"

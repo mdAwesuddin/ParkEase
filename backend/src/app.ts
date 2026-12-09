@@ -15,7 +15,9 @@ import {
   createBookingVerifyRateLimiter,
   createOtpRateLimiters,
   createPaymentRateLimiter,
+  createReportRateLimiter,
   createSearchRateLimiter,
+  createSupportRateLimiter,
   type RateLimiterOverrides,
 } from './middlewares/rateLimiters.js'
 import { requestLogger } from './middlewares/requestLogger.js'
@@ -47,6 +49,10 @@ import {
   LocalDiskStorageProvider,
   type MediaStorageProvider,
 } from './modules/media/media.storage.js'
+import {
+  LocalPrivateDiskStorageProvider,
+  type PrivateDocumentStorageProvider,
+} from './modules/media/privateDocument.storage.js'
 import { createOwnerListingsRouter } from './modules/owner-listings/ownerListings.routes.js'
 import { OwnerListingsService } from './modules/owner-listings/ownerListings.service.js'
 import { createOwnersRouter } from './modules/owners/owners.routes.js'
@@ -69,6 +75,19 @@ import { PaymentWebhookService } from './modules/payments/webhook.service.js'
 import { RealtimeService } from './modules/realtime/socket.service.js'
 import { JwtService } from './modules/sessions/jwt.service.js'
 import { SessionService } from './modules/sessions/session.service.js'
+import { AdminAuditService } from './modules/trust-ops/audit.service.js'
+import { OwnerAndCustomerManagementService } from './modules/trust-ops/ownerManagement.service.js'
+import { ReviewsAndReportsService } from './modules/trust-ops/reviewsAndReports.service.js'
+import { OperationalRiskService } from './modules/trust-ops/risk.service.js'
+import { SupportAndDisputesService } from './modules/trust-ops/supportAndDisputes.service.js'
+import {
+  createAdminTrustOpsRouter,
+  createBookingDisputesSubRouter,
+  createDisputesRouter,
+  createReportsRouter,
+  createReviewsRouter,
+  createSupportRouter,
+} from './modules/trust-ops/trustOps.routes.js'
 import { createUsersRouter } from './modules/users/users.routes.js'
 
 export interface CreateAppOptions {
@@ -76,10 +95,17 @@ export interface CreateAppOptions {
   prisma?: PrismaClient
   emailService?: EmailService
   mediaStorage?: MediaStorageProvider
+  privateDocumentStorage?: PrivateDocumentStorageProvider
   geocoder?: GeocodingProvider
   paymentProvider?: PaymentGatewayProvider
   realtimeService?: RealtimeService
-  rateLimits?: RateLimiterOverrides & { searchMax?: number; verifyMax?: number; paymentMax?: number }
+  rateLimits?: RateLimiterOverrides & {
+    searchMax?: number
+    verifyMax?: number
+    paymentMax?: number
+    reportMax?: number
+    supportMax?: number
+  }
 }
 
 export interface CreatedAppBundle {
@@ -93,6 +119,11 @@ export interface CreatedAppBundle {
   paymentProvider: PaymentGatewayProvider
   realtimeService: RealtimeService
   jwtService: JwtService
+  auditService: AdminAuditService
+  riskService: OperationalRiskService
+  ownerManagementService: OwnerAndCustomerManagementService
+  reviewsAndReportsService: ReviewsAndReportsService
+  supportAndDisputesService: SupportAndDisputesService
 }
 
 export function createAppWithServices(options: CreateAppOptions = {}): CreatedAppBundle {
@@ -101,6 +132,9 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   const emailService = options.emailService ?? new EmailService(new NodemailerSmtpProvider(config))
   const uploadRootDir = path.resolve(process.cwd(), config.UPLOAD_DIR)
   const mediaStorage = options.mediaStorage ?? new LocalDiskStorageProvider(uploadRootDir, '/uploads')
+  const privateDocRootDir = path.resolve(process.cwd(), config.PRIVATE_UPLOAD_DIR)
+  const privateDocumentStorage =
+    options.privateDocumentStorage ?? new LocalPrivateDiskStorageProvider(privateDocRootDir)
   const geocoder =
     options.geocoder ??
     new NominatimGeocodingProvider({
@@ -205,6 +239,40 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     earningsService,
   })
 
+  // Phase 6 – Marketplace Trust & Operations Services
+  const auditService = new AdminAuditService(prisma)
+  const riskService = new OperationalRiskService({
+    prisma,
+    config,
+    audit: auditService,
+    emailService,
+  })
+  const ownerManagementService = new OwnerAndCustomerManagementService({
+    prisma,
+    config,
+    privateStorage: privateDocumentStorage,
+    audit: auditService,
+    emailService,
+    realtimeService,
+  })
+  const reviewsAndReportsService = new ReviewsAndReportsService({
+    prisma,
+    config,
+    audit: auditService,
+    riskService,
+    emailService,
+    realtimeService,
+  })
+  const supportAndDisputesService = new SupportAndDisputesService({
+    prisma,
+    config,
+    privateStorage: privateDocumentStorage,
+    refundService,
+    audit: auditService,
+    emailService,
+    realtimeService,
+  })
+
   const authenticate = createAuthenticateMiddleware(jwtService)
   const authorize = createAuthorizeMiddleware(prisma)
   const authorizeRoles = (roles: Parameters<typeof authorize>) => authorize(...roles)
@@ -213,6 +281,8 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   const searchRateLimiter = createSearchRateLimiter(config, options.rateLimits)
   const bookingVerifyRateLimiter = createBookingVerifyRateLimiter(config, options.rateLimits)
   const paymentRateLimiter = createPaymentRateLimiter(config, options.rateLimits)
+  const reportRateLimiter = createReportRateLimiter(config, options.rateLimits)
+  const supportRateLimiter = createSupportRateLimiter(config, options.rateLimits)
 
   const app = express()
   app.disable('x-powered-by')
@@ -231,7 +301,8 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   app.use(express.json({ limit: '256kb' }))
   app.use(cookieParser())
 
-  // Serve locally stored listing images safely with strict content-type sniffing protection
+  // Serve ONLY public listing images (/uploads). Private owner documents, support attachments,
+  // and dispute evidence live in PRIVATE_UPLOAD_DIR and are NEVER exposed via express.static.
   app.use(
     '/uploads',
     express.static(mediaStorage.getRootDir(), {
@@ -277,7 +348,17 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   )
 
   app.use('/api/v1/users', createUsersRouter({ prisma, authenticate, authorize }))
-  app.use('/api/v1/owners', createOwnersRouter({ prisma, authenticate, authorize }))
+  app.use(
+    '/api/v1/owners',
+    createOwnersRouter({
+      prisma,
+      authenticate,
+      authorize,
+      ownerManagementService,
+      reviewsAndReportsService,
+      maxDocumentBytes: config.MAX_PRIVATE_DOCUMENT_BYTES,
+    }),
+  )
   app.use(
     '/api/v1/owners',
     createOwnerFinanceRouter({
@@ -321,7 +402,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     }),
   )
 
-  // Mount booking-scoped payment order & payment history routes BEFORE generic /bookings/:id
+  // Mount booking-scoped payment & dispute sub-routers BEFORE generic /bookings/:id
   app.use(
     '/api/v1/bookings',
     createBookingPaymentsSubRouter({
@@ -329,6 +410,15 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
       authenticate,
       authorize: authorizeRoles,
       paymentRateLimiter,
+    }),
+  )
+  app.use(
+    '/api/v1/bookings',
+    createBookingDisputesSubRouter({
+      service: supportAndDisputesService,
+      authenticate,
+      authorize,
+      supportRateLimiter,
     }),
   )
   app.use(
@@ -369,6 +459,58 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     }),
   )
 
+  // Phase 6 Reviews, Reports, Support Tickets & Disputes routes
+  app.use(
+    '/api/v1/reviews',
+    createReviewsRouter({
+      service: reviewsAndReportsService,
+      authenticate,
+      authorize,
+    }),
+  )
+  app.use(
+    '/api/v1/reports',
+    createReportsRouter({
+      service: reviewsAndReportsService,
+      authenticate,
+      authorize,
+      reportRateLimiter,
+    }),
+  )
+  app.use(
+    '/api/v1/support',
+    createSupportRouter({
+      service: supportAndDisputesService,
+      authenticate,
+      authorize,
+      supportRateLimiter,
+      maxDocumentBytes: config.MAX_PRIVATE_DOCUMENT_BYTES,
+    }),
+  )
+  app.use(
+    '/api/v1/disputes',
+    createDisputesRouter({
+      service: supportAndDisputesService,
+      authenticate,
+      authorize,
+      supportRateLimiter,
+      maxDocumentBytes: config.MAX_PRIVATE_DOCUMENT_BYTES,
+    }),
+  )
+
+  // Admin routers
+  app.use(
+    '/api/v1/admin',
+    createAdminTrustOpsRouter({
+      ownerManagementService,
+      reviewsAndReportsService,
+      supportAndDisputesService,
+      auditService,
+      riskService,
+      authenticate,
+      authorize,
+    }),
+  )
   app.use(
     '/api/v1/admin',
     createAdminPaymentsRouter({
@@ -389,7 +531,18 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
       authorize,
     }),
   )
-  app.use('/api/v1/admin', createAdminRouter({ prisma, authenticate, authorize }))
+  app.use(
+    '/api/v1/admin',
+    createAdminRouter({
+      prisma,
+      authenticate,
+      authorize,
+      config,
+      auditService,
+      emailService,
+      realtimeService,
+    }),
+  )
 
   app.use(notFoundHandler)
   app.use(errorHandler)
@@ -405,6 +558,11 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     paymentProvider,
     realtimeService,
     jwtService,
+    auditService,
+    riskService,
+    ownerManagementService,
+    reviewsAndReportsService,
+    supportAndDisputesService,
   }
 }
 
