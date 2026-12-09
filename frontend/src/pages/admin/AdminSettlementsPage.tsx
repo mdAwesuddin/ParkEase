@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Percent, Send } from 'lucide-react'
-import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/badge'
+import { AlertTriangle, CheckCircle2, Loader2, Percent, Send } from 'lucide-react'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -88,34 +86,10 @@ export function AdminSettlementsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container min-h-[70px] py-3 flex flex-wrap items-center justify-between gap-3">
-          <Link to="/admin/portal">
-            <BrandLogo />
-          </Link>
-          <Badge variant="default">ADMIN SETTLEMENTS &amp; ROUTE</Badge>
-        </div>
-      </header>
-
-      <main className="container py-8 max-w-6xl space-y-6">
-        <Link
-          to="/admin/payments"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Admin Payments
-        </Link>
-
-        <div className="space-y-1">
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-navy">
-            Owner Earnings &amp; Razorpay Route Settlements
-          </h1>
-          <p className="text-sm text-slate-600">
-            Track owner earnings ledgers, configure authorized platform commission rules, initiate
-            eligible Route transfers when activated, and audit settlement status.
-          </p>
-        </div>
+    <AdminLayout
+      title="Owner Earnings & Razorpay Route Settlements"
+      subtitle="Track owner earnings ledgers, configure authorized platform commission rules, initiate eligible Route transfers when activated, and audit settlement status."
+    >
 
         {feedback && (
           <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
@@ -328,7 +302,6 @@ export function AdminSettlementsPage() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

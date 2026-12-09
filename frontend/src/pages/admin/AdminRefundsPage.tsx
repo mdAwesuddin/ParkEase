@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Loader2 } from 'lucide-react'
-import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/badge'
+import { Loader2 } from 'lucide-react'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatBookingDateTime } from '@/features/bookings/bookingTypes'
@@ -15,48 +13,24 @@ export function AdminRefundsPage() {
   const { data, isLoading, isError } = useListAdminRefundsQuery(status ? { status } : undefined)
 
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal">
-            <BrandLogo />
-          </Link>
-          <Badge variant="default">ADMIN REFUNDS</Badge>
+    <AdminLayout
+      title="Refund Management & Audit"
+      subtitle="Monitor full and partial Razorpay refunds. Refunds are marked PROCESSED only after provider confirmation."
+      actions={
+        <div className="flex flex-wrap gap-2">
+          {(['', 'PENDING', 'PROCESSED', 'FAILED'] as const).map((st) => (
+            <Button
+              key={st || 'ALL'}
+              size="sm"
+              variant={status === st ? 'default' : 'outline'}
+              onClick={() => setStatus(st)}
+            >
+              {st || 'All'}
+            </Button>
+          ))}
         </div>
-      </header>
-
-      <main className="container py-8 max-w-6xl space-y-6">
-        <Link
-          to="/admin/payments"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Admin Payments
-        </Link>
-
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-navy">
-              Refund Management &amp; Audit
-            </h1>
-            <p className="text-sm text-slate-600">
-              Monitor full and partial Razorpay refunds. Refunds are marked PROCESSED only after
-              provider confirmation.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            {(['', 'PENDING', 'PROCESSED', 'FAILED'] as const).map((st) => (
-              <Button
-                key={st || 'ALL'}
-                size="sm"
-                variant={status === st ? 'default' : 'outline'}
-                onClick={() => setStatus(st)}
-              >
-                {st || 'All'}
-              </Button>
-            ))}
-          </div>
-        </div>
+      }
+    >
 
         {data?.summary && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -143,7 +117,6 @@ export function AdminRefundsPage() {
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

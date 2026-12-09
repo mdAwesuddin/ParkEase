@@ -1,12 +1,8 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Clock, History, Loader2, LogOut, Receipt, ShieldCheck } from 'lucide-react'
-import { useAppDispatch } from '@/app/hooks'
-import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/badge'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, Clock, History, Loader2, Receipt, ShieldCheck } from 'lucide-react'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { useLogoutMutation } from '@/features/auth/authApi'
-import { clearAuth } from '@/features/auth/authSlice'
 import { useGetAdminBookingByIdQuery } from '@/features/bookings/bookingApi'
 import {
   formatBookingDateTime,
@@ -22,52 +18,22 @@ import { formatVehicleTypeLabel } from '@/features/parking/parkingTypes'
 
 export function AdminBookingDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
-  const dispatch = useAppDispatch()
   const { data, isLoading, isError } = useGetAdminBookingByIdQuery(id ?? '', { skip: !id })
-  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
 
   const booking = data?.booking
 
-  const handleLogout = async () => {
-    try {
-      await logoutMutation().unwrap()
-    } finally {
-      dispatch(clearAuth())
-      navigate('/', { replace: true })
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal" aria-label="Parqorbit Admin Portal">
-            <BrandLogo />
-          </Link>
-          <div className="flex items-center gap-3">
-            <Badge variant="default">ADMIN AUDIT</Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleLogout()}
-              disabled={isLoggingOut}
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="container py-8 lg:py-10 max-w-5xl space-y-6">
-        <Link
-          to="/admin/bookings"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to All Bookings
-        </Link>
+    <AdminLayout
+      title={booking ? `Booking ${booking.bookingReference}` : 'Booking Audit Detail'}
+      subtitle="Inspect booking parties, parking session timestamps, payment obligations, and immutable status history."
+    >
+      <Link
+        to="/admin/bookings"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to All Bookings
+      </Link>
 
         {isLoading ? (
           <div className="flex items-center justify-center py-20 text-sm text-slate-500 gap-2">
@@ -273,7 +239,6 @@ export function AdminBookingDetailPage() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

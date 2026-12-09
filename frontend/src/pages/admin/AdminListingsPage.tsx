@@ -1,24 +1,18 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
-  ArrowLeft,
   Building2,
   Eye,
   ImageIcon,
   Loader2,
-  LogOut,
   MapPin,
   Search,
-  ShieldCheck,
 } from 'lucide-react'
-import { useAppDispatch } from '@/app/hooks'
-import { BrandLogo } from '@/components/shared/BrandLogo'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { useLogoutMutation } from '@/features/auth/authApi'
-import { clearAuth } from '@/features/auth/authSlice'
 import { useGetAdminListingsQuery } from '@/features/parking/parkingApi'
 import {
   LISTING_STATUS_META,
@@ -37,11 +31,8 @@ const ADMIN_STATUS_TABS: Array<{ value: ListingStatus | 'ALL'; label: string }> 
 ]
 
 export function AdminListingsPage() {
-  const navigate = useNavigate()
-  const dispatch = useAppDispatch()
   const [statusFilter, setStatusFilter] = useState<ListingStatus | 'ALL'>('PENDING_REVIEW')
   const [searchInput, setSearchInput] = useState('')
-  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
 
   const { data, isLoading, isError, refetch } = useGetAdminListingsQuery({
     status: statusFilter === 'ALL' ? undefined : statusFilter,
@@ -54,56 +45,11 @@ export function AdminListingsPage() {
   }
   const listings = data?.listings ?? []
 
-  const handleLogout = async () => {
-    try {
-      await logoutMutation().unwrap()
-    } finally {
-      dispatch(clearAuth())
-      navigate('/', { replace: true })
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal" aria-label="Parqorbit Admin Portal">
-            <BrandLogo />
-          </Link>
-          <div className="flex items-center gap-3">
-            <Badge variant="default">ADMIN MODERATION</Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleLogout()}
-              disabled={isLoggingOut}
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="container py-8 lg:py-10 max-w-6xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <Link
-              to="/admin/portal"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Admin Portal
-            </Link>
-            <h1 className="font-heading text-3xl font-extrabold text-brand-navy flex items-center gap-2.5">
-              <ShieldCheck className="h-7 w-7 text-brand-teal" />
-              Parking Listing Moderation
-            </h1>
-            <p className="text-sm text-slate-600">
-              Review submitted parking spaces, verify accuracy, and manage publication status.
-            </p>
-          </div>
-        </div>
+    <AdminLayout
+      title="Parking Listing Moderation"
+      subtitle="Review submitted parking spaces, verify accuracy, and manage publication status."
+    >
 
         {/* Status Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -249,7 +195,6 @@ export function AdminListingsPage() {
             })}
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

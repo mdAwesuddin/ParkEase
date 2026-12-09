@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Loader2, Search } from 'lucide-react'
-import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/badge'
+import { Loader2, Search } from 'lucide-react'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -25,45 +24,23 @@ export function AdminPaymentsPage() {
   })
 
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container min-h-[70px] py-3 flex flex-wrap items-center justify-between gap-3">
-          <Link to="/admin/portal" aria-label="Parqorbit Admin">
-            <BrandLogo />
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="default">ADMIN PAYMENTS</Badge>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/admin/refunds">Refunds</Link>
-            </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/admin/settlements">Settlements</Link>
-            </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/admin/reconciliation">Reconciliation</Link>
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="container py-8 max-w-6xl space-y-6">
-        <Link
-          to="/admin/portal"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Admin Portal
-        </Link>
-
-        <div className="space-y-1">
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-navy">
-            Admin Payment Management
-          </h1>
-          <p className="text-sm text-slate-600">
-            Search Razorpay orders, payments, and bookings, inspect webhook audit trails, initiate
-            authorized refunds, and refresh provider state.
-          </p>
-        </div>
+    <AdminLayout
+      title="Admin Payment Management"
+      subtitle="Search Razorpay orders, payments, and bookings, inspect webhook audit trails, initiate authorized refunds, and refresh provider state."
+      actions={
+        <>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/admin/refunds">Refunds</Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/admin/settlements">Settlements</Link>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/admin/reconciliation">Reconciliation</Link>
+          </Button>
+        </>
+      }
+    >
 
         {data?.summary && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5" data-testid="admin-payments-summary">
@@ -219,7 +196,6 @@ export function AdminPaymentsPage() {
             </table>
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

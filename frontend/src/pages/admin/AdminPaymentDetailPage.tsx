@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
-import { BrandLogo } from '@/components/shared/BrandLogo'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -71,24 +71,17 @@ export function AdminPaymentDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal">
-            <BrandLogo />
-          </Link>
-          <Badge variant="default">ADMIN PAYMENT DETAIL</Badge>
-        </div>
-      </header>
-
-      <main className="container py-8 max-w-5xl space-y-6">
-        <Link
-          to="/admin/payments"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Admin Payments
-        </Link>
+    <AdminLayout
+      title={payment ? `Payment ${payment.razorpayPaymentId ?? payment.id.slice(0, 8)}` : 'Payment Detail'}
+      subtitle="Inspect Razorpay transaction receipts, initiate authorized refunds, and refresh provider state."
+    >
+      <Link
+        to="/admin/payments"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to Admin Payments
+      </Link>
 
         {isLoading ? (
           <div className="flex items-center justify-center py-20 text-sm text-slate-500 gap-2">
@@ -237,7 +230,6 @@ export function AdminPaymentDetailPage() {
             </Card>
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

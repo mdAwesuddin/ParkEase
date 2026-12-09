@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
-import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/badge'
+import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { extractApiError } from '@/features/auth/authApi'
@@ -65,45 +63,22 @@ export function AdminReconciliationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal">
-            <BrandLogo />
-          </Link>
-          <Badge variant="default">ADMIN RECONCILIATION</Badge>
-        </div>
-      </header>
-
-      <main className="container py-8 max-w-6xl space-y-6">
-        <Link
-          to="/admin/payments"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
+    <AdminLayout
+      title="Payment Reconciliation & Webhook Recovery"
+      subtitle="Compare internal payment records with Razorpay, resolve missed webhooks, and audit financial exceptions."
+      actions={
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          disabled={isRunningSweep}
+          onClick={() => void handleRunSweep()}
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Admin Payments
-        </Link>
-
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-brand-navy">
-              Payment Reconciliation &amp; Webhook Recovery
-            </h1>
-            <p className="text-sm text-slate-600">
-              Compare internal payment records with Razorpay, resolve missed webhooks, and audit
-              financial exceptions.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="default"
-            disabled={isRunningSweep}
-            onClick={() => void handleRunSweep()}
-          >
-            <RefreshCw className={`h-4 w-4 ${isRunningSweep ? 'animate-spin' : ''}`} />
-            Run Reconciliation Sweep
-          </Button>
-        </div>
+          <RefreshCw className={`h-4 w-4 ${isRunningSweep ? 'animate-spin' : ''}`} />
+          Run Reconciliation Sweep
+        </Button>
+      }
+    >
 
         {feedback && (
           <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
@@ -286,7 +261,6 @@ export function AdminReconciliationPage() {
             )}
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

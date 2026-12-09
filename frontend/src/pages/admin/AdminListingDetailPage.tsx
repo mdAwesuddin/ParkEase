@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -7,20 +7,17 @@ import {
   CheckCircle2,
   History,
   Loader2,
-  LogOut,
   MapPin,
   ShieldCheck,
   XCircle,
 } from 'lucide-react'
-import { useAppDispatch } from '@/app/hooks'
-import { BrandLogo } from '@/components/shared/BrandLogo'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { extractApiError, useLogoutMutation } from '@/features/auth/authApi'
-import { clearAuth } from '@/features/auth/authSlice'
+import { extractApiError } from '@/features/auth/authApi'
 import { LeafletDiscoveryMap } from '@/features/parking/components/LeafletDiscoveryMap'
 import {
   useApproveAdminListingMutation,
@@ -42,8 +39,6 @@ import {
 
 export function AdminListingDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
-  const dispatch = useAppDispatch()
 
   const { data, isLoading, isError } = useGetAdminListingDetailQuery(id ?? '', { skip: !id })
   const [approveListing, { isLoading: isApproving }] = useApproveAdminListingMutation()
@@ -52,7 +47,6 @@ export function AdminListingDetailPage() {
   const [requestCorrections, { isLoading: isRequestingCorrections }] =
     useAdminRequestListingCorrectionsMutation()
   const [reinstateListing, { isLoading: isReinstating }] = useAdminReinstateListingMutation()
-  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
 
   const [approveNote, setApproveNote] = useState('')
   const [moderationReason, setModerationReason] = useState('')
@@ -62,15 +56,6 @@ export function AdminListingDetailPage() {
   const listing = data?.listing
   const isBusy =
     isApproving || isRejecting || isSuspending || isRequestingCorrections || isReinstating
-
-  const handleLogout = async () => {
-    try {
-      await logoutMutation().unwrap()
-    } finally {
-      dispatch(clearAuth())
-      navigate('/', { replace: true })
-    }
-  }
 
   const handleApprove = async () => {
     if (!id) return
@@ -154,30 +139,12 @@ export function AdminListingDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal" aria-label="Parqorbit Admin Portal">
-            <BrandLogo />
-          </Link>
-          <div className="flex items-center gap-3">
-            <Badge variant="default">ADMIN MODERATION</Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleLogout()}
-              disabled={isLoggingOut}
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="container py-8 lg:py-10 max-w-6xl space-y-6">
-        <Link
-          to="/admin/listings"
+    <AdminLayout
+      title="Listing Moderation Review"
+      subtitle="Inspect parking location, capacity, pricing, operating hours, photos, and moderation history."
+    >
+      <Link
+        to="/admin/listings"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -593,7 +560,6 @@ export function AdminListingDetailPage() {
             </div>
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }

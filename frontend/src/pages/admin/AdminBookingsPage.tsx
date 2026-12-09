@@ -1,27 +1,19 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, Loader2, LogOut, Search, ShieldCheck } from 'lucide-react'
-import { useAppDispatch } from '@/app/hooks'
-import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/badge'
+import { CalendarClock, Loader2, Search } from 'lucide-react'
+import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { useLogoutMutation } from '@/features/auth/authApi'
-import { clearAuth } from '@/features/auth/authSlice'
 import { useGetAdminBookingsQuery } from '@/features/bookings/bookingApi'
 import type { BookingStatus, PaymentStatus } from '@/features/bookings/bookingTypes'
 import { BookingCard } from '@/features/bookings/components/BookingCard'
 
 export function AdminBookingsPage() {
-  const navigate = useNavigate()
-  const dispatch = useAppDispatch()
   const [status, setStatus] = useState<BookingStatus | ''>('')
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | ''>('')
   const [search, setSearch] = useState('')
   const [date, setDate] = useState('')
   const [page, setPage] = useState(1)
-  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
 
   const { data, isLoading, isError, refetch } = useGetAdminBookingsQuery({
     status: status || undefined,
@@ -47,55 +39,11 @@ export function AdminBookingsPage() {
   }
   const pagination = data?.pagination
 
-  const handleLogout = async () => {
-    try {
-      await logoutMutation().unwrap()
-    } finally {
-      dispatch(clearAuth())
-      navigate('/', { replace: true })
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-surface-soft">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="container h-[70px] flex items-center justify-between">
-          <Link to="/admin/portal" aria-label="Parqorbit Admin Portal">
-            <BrandLogo />
-          </Link>
-          <div className="flex items-center gap-3">
-            <Badge variant="default">ADMIN BOOKINGS</Badge>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleLogout()}
-              disabled={isLoggingOut}
-            >
-              <LogOut className="h-4 w-4" />
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="container py-8 lg:py-10 max-w-6xl space-y-6">
-        <div className="space-y-1">
-          <Link
-            to="/admin/portal"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:underline"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Admin Portal
-          </Link>
-          <h1 className="font-heading text-3xl font-extrabold text-brand-navy flex items-center gap-2.5">
-            <ShieldCheck className="h-7 w-7 text-brand-teal" />
-            Platform Booking Oversight
-          </h1>
-          <p className="text-sm text-slate-600">
-            Audit reservations, active parking sessions, payment obligations, and immutable status
-            history across Parqorbit.
-          </p>
-        </div>
+    <AdminLayout
+      title="Platform Booking Oversight"
+      subtitle="Audit reservations, active parking sessions, payment obligations, and immutable status history across Parqorbit."
+    >
 
         {/* Status KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -248,7 +196,6 @@ export function AdminBookingsPage() {
             )}
           </div>
         )}
-      </main>
-    </div>
+    </AdminLayout>
   )
 }
