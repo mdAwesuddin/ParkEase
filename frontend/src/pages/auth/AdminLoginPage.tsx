@@ -13,7 +13,7 @@ export function AdminLoginPage() {
       portalTag="Platform Administration"
       heading="Administrator sign in"
       subheading="Enter your pre-provisioned administrator email to receive a 6-digit verification code."
-      emailPlaceholder="admin@parkease.local"
+      emailPlaceholder="admin@Parqorbit.local"
       submitLabel="Request Admin Verification Code"
       redirectPath="/admin/portal"
       sideTitle="Restricted internal operations gateway."
