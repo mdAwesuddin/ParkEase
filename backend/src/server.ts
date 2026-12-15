@@ -5,8 +5,14 @@ import { prisma } from './config/prisma.js'
 import { seedParkingAmenities } from './modules/parking/amenities.catalog.js'
 import { logger } from './utils/logger.js'
 
-const { app, bookingService, webhookService, reconciliationService, realtimeService } =
-  createAppWithServices({ config: env, prisma })
+const {
+  app,
+  bookingService,
+  webhookService,
+  reconciliationService,
+  realtimeService,
+  aiAssistantService,
+} = createAppWithServices({ config: env, prisma })
 
 const httpServer = http.createServer(app)
 realtimeService.attach(httpServer)
@@ -73,6 +79,23 @@ const reconciliationTimer = setInterval(() => {
 }, env.PAYMENT_RECONCILE_INTERVAL_MS)
 reconciliationTimer.unref()
 
+// Phase 7: Retention cleanup for expired AI assistant conversations (hourly)
+const aiConversationRetentionTimer = setInterval(() => {
+  aiAssistantService
+    .purgeExpiredConversations()
+    .then((count) => {
+      if (count > 0) {
+        logger.info('Purged expired AI conversations per retention policy', { count })
+      }
+    })
+    .catch((error) => {
+      logger.error('Failed to purge expired AI conversations', {
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+      })
+    })
+}, 60 * 60 * 1000)
+aiConversationRetentionTimer.unref()
+
 httpServer.listen(env.PORT, '127.0.0.1', () => {
   logger.info('Parqorbit backend server listening', {
     port: env.PORT,
@@ -80,6 +103,8 @@ httpServer.listen(env.PORT, '127.0.0.1', () => {
     paymentsEnabled: env.PAYMENTS_ENABLED,
     paymentsMode: env.RAZORPAY_MODE,
     routeEnabled: env.RAZORPAY_ROUTE_ENABLED,
+    aiEnabled: env.AI_ENABLED,
+    aiProvider: env.AI_ENABLED ? env.AI_PROVIDER : 'disabled',
   })
 })
 
@@ -88,6 +113,7 @@ async function shutdown(signal: string) {
   clearInterval(holdSweepTimer)
   clearInterval(webhookWorkerTimer)
   clearInterval(reconciliationTimer)
+  clearInterval(aiConversationRetentionTimer)
   await realtimeService.close()
   httpServer.close(async () => {
     await prisma.$disconnect()

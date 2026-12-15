@@ -84,6 +84,28 @@ const envSchema = z
     RISK_FAILED_PAYMENT_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
     RISK_REPORT_THRESHOLD: z.coerce.number().int().min(1).max(100).default(3),
     RISK_NO_SHOW_THRESHOLD: z.coerce.number().int().min(1).max(100).default(3),
+
+    // Phase 7: AI & Smart Parking (Server-side only — never expose AI_API_KEY to frontend)
+    AI_ENABLED: booleanEnv.default(false),
+    AI_PROVIDER: z
+      .enum(['', 'gemini', 'openai', 'openai_compatible', 'disabled'])
+      .optional()
+      .default('disabled'),
+    AI_MODEL: z.string().trim().optional().default(''),
+    AI_LIGHTWEIGHT_MODEL: z.string().trim().optional().default(''),
+    AI_API_KEY: z.string().trim().optional().default(''),
+    AI_BASE_URL: z.string().trim().optional().default(''),
+    AI_MAX_REQUESTS_PER_USER_PER_DAY: z.coerce.number().int().min(1).max(10000).default(30),
+    AI_MAX_GLOBAL_REQUESTS_PER_DAY: z.coerce.number().int().min(1).max(1000000).default(1000),
+    AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+    AI_MAX_INPUT_CHARS: z.coerce.number().int().min(100).max(10000).default(2000),
+    AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(4096).default(1500),
+    AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
+    AI_CACHE_ENABLED: booleanEnv.default(true),
+    AI_CACHE_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
+    AI_PERSONALIZATION_ENABLED: booleanEnv.default(true),
+    AI_CONVERSATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    RATE_LIMIT_AI_MAX: z.coerce.number().int().positive().default(40),
   })
   .superRefine((val, ctx) => {
     if (val.RAZORPAY_ROUTE_ENABLED && !val.PAYMENTS_ENABLED) {
@@ -132,6 +154,55 @@ const envSchema = z
         path: ['RAZORPAY_WEBHOOK_SECRET'],
         message: 'RAZORPAY_WEBHOOK_SECRET is required (min 12 chars) when PAYMENTS_ENABLED=true.',
       })
+    }
+  })
+  .superRefine((val, ctx) => {
+    if (!val.AI_ENABLED) {
+      return
+    }
+
+    if (!val.AI_PROVIDER || val.AI_PROVIDER === 'disabled') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AI_PROVIDER'],
+        message: 'AI_PROVIDER must be gemini, openai, or openai_compatible when AI_ENABLED=true.',
+      })
+    }
+
+    if (!val.AI_MODEL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AI_MODEL'],
+        message: 'AI_MODEL is required when AI_ENABLED=true.',
+      })
+    }
+
+    if (!val.AI_API_KEY || val.AI_API_KEY.length < 8) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AI_API_KEY'],
+        message: 'AI_API_KEY is required (min 8 chars) when AI_ENABLED=true.',
+      })
+    }
+
+    if (val.AI_PROVIDER === 'openai_compatible') {
+      if (!val.AI_BASE_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['AI_BASE_URL'],
+          message: 'AI_BASE_URL is required when AI_PROVIDER=openai_compatible.',
+        })
+      } else {
+        try {
+          new URL(val.AI_BASE_URL)
+        } catch {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['AI_BASE_URL'],
+            message: 'AI_BASE_URL must be a valid URL.',
+          })
+        }
+      }
     }
   })
 

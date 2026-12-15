@@ -12,13 +12,24 @@ import {
   MapPin,
   RotateCcw,
   Search,
+  SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react'
+import { useAppSelector } from '@/app/hooks'
 import { Footer } from '@/components/layout/Footer'
 import { Navbar } from '@/components/layout/Navbar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import {
+  useClearCustomerAIPreferencesMutation,
+  useGetParkingRecommendationsQuery,
+  useUpdateCustomerAIPreferencesMutation,
+} from '@/features/ai/aiApi'
+import type { SmartSearchResponse } from '@/features/ai/aiTypes'
+import { ParkingRecommendationCard } from '@/features/ai/components/ParkingRecommendationCard'
+import { SmartParkingSearch } from '@/features/ai/components/SmartParkingSearch'
 import { LeafletDiscoveryMap, type MapMarkerItem } from '@/features/parking/components/LeafletDiscoveryMap'
 import { useSearchPublicParkingQuery } from '@/features/parking/parkingApi'
 import {
@@ -80,6 +91,13 @@ export function ParkingSearchPage() {
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list')
   const [geoStatus, setGeoStatus] = useState<'idle' | 'locating' | 'error'>('idle')
   const [geoMessage, setGeoMessage] = useState<string | null>(null)
+  const [smartSearchResult, setSmartSearchResult] = useState<SmartSearchResponse | null>(null)
+  const [usePersonalization, setUsePersonalization] = useState(true)
+  const [prefMessage, setPrefMessage] = useState<string | null>(null)
+  const authUser = useAppSelector((s) => s.auth.user)
+  const isCustomerSignedIn = Boolean(authUser?.roles.includes('CUSTOMER'))
+  const [updatePrefs] = useUpdateCustomerAIPreferencesMutation()
+  const [clearPrefs] = useClearCustomerAIPreferencesMutation()
 
   const queryParams: PublicSearchParams = useMemo(() => {
     const minP = minPrice.trim() ? Number(minPrice) : undefined
@@ -119,8 +137,22 @@ export function ParkingSearchPage() {
   const { data, isLoading, isFetching, isError, refetch } =
     useSearchPublicParkingQuery(queryParams)
 
-  const listings = useMemo(() => data?.listings ?? [], [data?.listings])
-  const pagination = data?.pagination
+  const { data: recommendationsData } = useGetParkingRecommendationsQuery({
+    lat: coords?.lat,
+    lng: coords?.lng,
+    destination: appliedDestination.trim() || undefined,
+    radiusKm,
+    vehicleType: vehicleType || undefined,
+    category: category || undefined,
+    usePersonalization,
+    limit: 3,
+  })
+
+  const listings = useMemo(
+    () => (smartSearchResult ? smartSearchResult.listings : data?.listings ?? []),
+    [smartSearchResult, data?.listings],
+  )
+  const pagination = smartSearchResult ? smartSearchResult.pagination : data?.pagination
 
   const mapMarkers: MapMarkerItem[] = useMemo(
     () =>
@@ -215,6 +247,79 @@ export function ParkingSearchPage() {
       <Navbar />
 
       <main className="flex-1 container py-6 lg:py-8 space-y-5">
+        {/* Phase 7 AI Natural-Language Parking Search (non-blocking; standard search remains below) */}
+        <SmartParkingSearch
+          coords={coords}
+          onSmartResults={(result) => {
+            setSmartSearchResult(result)
+            setSelectedId(result.listings[0]?.id ?? null)
+          }}
+          onClearSmartResults={() => setSmartSearchResult(null)}
+        />
+
+        {/* Phase 7 Intelligent Parking Recommendations (hidden while AI Smart Search results are active to avoid confusion) */}
+        {!smartSearchResult &&
+          Array.isArray(recommendationsData?.recommendations) &&
+          recommendationsData.recommendations.length > 0 && (
+          <section
+            className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3"
+            data-testid="recommended-parking-section"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-brand-navy flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-brand-teal" />
+                  Recommended Parking For You
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {recommendationsData.personalization.reason}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-slate-600 cursor-pointer">
+                  <SlidersHorizontal className="h-3 w-3 text-brand-teal" />
+                  <input
+                    type="checkbox"
+                    checked={usePersonalization}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                      setUsePersonalization(next)
+                      if (isCustomerSignedIn) {
+                        void updatePrefs({ personalizationEnabled: next })
+                      }
+                    }}
+                  />
+                  Personalization
+                </label>
+                {isCustomerSignedIn && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs text-slate-500"
+                    onClick={async () => {
+                      await clearPrefs().unwrap()
+                      setPrefMessage('Saved recommendation preferences cleared.')
+                    }}
+                  >
+                    Clear Preferences
+                  </Button>
+                )}
+              </div>
+            </div>
+            {prefMessage && <p className="text-xs text-emerald-700 font-medium">{prefMessage}</p>}
+            <div className="grid md:grid-cols-3 gap-3">
+              {recommendationsData.recommendations.map((item) => (
+                <ParkingRecommendationCard
+                  key={item.listing.id}
+                  item={item}
+                  coordsSuffix={detailQuerySuffix}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Search & Filter Header */}
         <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -401,14 +506,26 @@ export function ParkingSearchPage() {
         </div>
 
         {/* Results Meta & Mobile Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm font-semibold text-brand-navy flex items-center gap-2">
+        <div
+          id="search-results-section"
+          className="flex flex-wrap items-center justify-between gap-3 scroll-mt-24"
+        >
+          <div className="text-sm font-semibold text-brand-navy flex flex-wrap items-center gap-2">
             {isFetching && <Loader2 className="h-4 w-4 animate-spin text-brand-teal" />}
+            {smartSearchResult && (
+              <Badge variant="teal" className="text-[11px]">
+                AI Smart Search Results
+              </Badge>
+            )}
             <span>
-              {pagination ? `${pagination.total} verified parking space${pagination.total === 1 ? '' : 's'} found` : 'Searching…'}
+              {pagination
+                ? `${smartSearchResult ? smartSearchResult.listings.length : pagination.total} verified parking space${(smartSearchResult ? smartSearchResult.listings.length : pagination.total) === 1 ? '' : 's'} found`
+                : 'Searching…'}
             </span>
-            {data?.resolvedDestination && (
-              <Badge variant="neutral">Near {data.resolvedDestination.displayName}</Badge>
+            {(smartSearchResult?.resolvedDestination ?? data?.resolvedDestination) && (
+              <Badge variant="neutral">
+                Near {(smartSearchResult?.resolvedDestination ?? data?.resolvedDestination)?.displayName}
+              </Badge>
             )}
           </div>
 

@@ -189,6 +189,21 @@ const AdminRiskFlagsPage = lazy(() =>
     default: m.AdminRiskFlagsPage,
   })),
 )
+const ParkingAssistantPage = lazy(() =>
+  import('@/pages/ai/ParkingAssistantPage').then((m) => ({
+    default: m.ParkingAssistantPage,
+  })),
+)
+const OwnerInsightsPage = lazy(() =>
+  import('@/pages/owner/OwnerInsightsPage').then((m) => ({
+    default: m.OwnerInsightsPage,
+  })),
+)
+const AdminAIInsightsPage = lazy(() =>
+  import('@/pages/admin/AdminAIInsightsPage').then((m) => ({
+    default: m.AdminAIInsightsPage,
+  })),
+)
 const OwnerReviewsPage = lazy(() =>
   import('@/pages/owner/OwnerReviewsPage').then((m) => ({
     default: m.OwnerReviewsPage,
@@ -217,6 +232,7 @@ export function AppRouter() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/search" element={<ParkingSearchPage />} />
             <Route path="/parking/:id" element={<ParkingDetailPage />} />
+            <Route path="/parking-assistant" element={<ParkingAssistantPage />} />
 
             {/* Auth routes */}
             <Route path="/user/login" element={<UserLoginPage />} />
@@ -351,6 +367,14 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
                   <SupportPortalPage defaultTab="tickets" portalLabel="Owner Support & Disputes" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/insights"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerInsightsPage />
                 </ProtectedRoute>
               }
             />
@@ -537,6 +561,14 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminRiskFlagsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/ai-insights"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminAIInsightsPage />
                 </ProtectedRoute>
               }
             />

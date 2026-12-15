@@ -22,6 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { extractApiError } from '@/features/auth/authApi'
+import { ListingAIWriter } from '@/features/ai/components/ListingAIWriter'
 import { CoordinatePickerMap } from '@/features/parking/components/CoordinatePickerMap'
 import {
   useCreateOwnerListingMutation,
@@ -617,6 +618,38 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-brand-navy focus:border-brand-teal focus:outline-none"
               />
             </div>
+
+            <ListingAIWriter
+              title={title}
+              category={category}
+              city={city}
+              addressLine1={addressLine1}
+              landmark={landmark}
+              capacities={capacities
+                .filter((entry) => entry.enabled)
+                .map((entry) => ({
+                  vehicleType: entry.vehicleType,
+                  totalCapacity: Math.max(1, Number(entry.totalCapacity) || 1),
+                  maxHeightCm: entry.maxHeightCm ? Number(entry.maxHeightCm) : null,
+                }))}
+              amenityCodes={selectedAmenities}
+              operatingHoursSummary={
+                hours.every((h) => h.is24Hours)
+                  ? 'Open 24/7 all days'
+                  : hours.some((h) => h.is24Hours)
+                    ? '24-hour access on selected days'
+                    : 'Scheduled daily operating hours'
+              }
+              hourlyRateInr={Number(pricingRows[0]?.hourlyRate) || undefined}
+              dailyRateInr={Number(pricingRows[0]?.dailyRate) || undefined}
+              currency={currency}
+              paymentPolicy={paymentPolicy}
+              rules={rules}
+              entranceInstructions={entranceInstructions}
+              existingDescription={description}
+              onApplyTitle={(nextTitle) => setTitle(nextTitle)}
+              onApplyDescription={(nextDesc) => setDescription(nextDesc)}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">

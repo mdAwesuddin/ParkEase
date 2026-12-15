@@ -7,11 +7,15 @@ import helmet from 'helmet'
 import { createCorsOptions } from './config/cors.js'
 import { env as defaultEnv, type AppEnv } from './config/env.js'
 import { prisma as defaultPrisma } from './config/prisma.js'
-import { createAuthenticateMiddleware } from './middlewares/authenticate.js'
+import {
+  createAuthenticateMiddleware,
+  createOptionalAuthenticateMiddleware,
+} from './middlewares/authenticate.js'
 import { createAuthorizeMiddleware } from './middlewares/authorize.js'
 import { createCsrfProtectionMiddleware } from './middlewares/csrfProtection.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
 import {
+  createAIRateLimiter,
   createBookingVerifyRateLimiter,
   createOtpRateLimiters,
   createPaymentRateLimiter,
@@ -22,6 +26,23 @@ import {
 } from './middlewares/rateLimiters.js'
 import { requestLogger } from './middlewares/requestLogger.js'
 import { createAdminRouter } from './modules/admin/admin.routes.js'
+import { AIAdminAnalyticsService } from './modules/ai/ai.admin-analytics.service.js'
+import { AIAssistantService } from './modules/ai/ai.assistant.service.js'
+import { AIController } from './modules/ai/ai.controller.js'
+import { AIGuardrailService } from './modules/ai/ai.guardrails.js'
+import { AIListingWriterService } from './modules/ai/ai.listing-writer.service.js'
+import { AIOwnerAnalyticsService } from './modules/ai/ai.owner-analytics.service.js'
+import { AIPromptService } from './modules/ai/ai.prompts.js'
+import { AIProviderRegistry, type AIProvider } from './modules/ai/ai.provider.js'
+import { AIRecommendationService } from './modules/ai/ai.recommendation.service.js'
+import {
+  createAIRouter,
+  createAdminAIRouter,
+  createOwnerAIRouter,
+} from './modules/ai/ai.routes.js'
+import { AIParkingSearchService } from './modules/ai/ai.search.service.js'
+import { AIService } from './modules/ai/ai.service.js'
+import { AIUsageService } from './modules/ai/ai.usage.service.js'
 import { AuthController } from './modules/auth/auth.controller.js'
 import { createAuthRouter } from './modules/auth/auth.routes.js'
 import { AuthService } from './modules/auth/auth.service.js'
@@ -98,6 +119,7 @@ export interface CreateAppOptions {
   privateDocumentStorage?: PrivateDocumentStorageProvider
   geocoder?: GeocodingProvider
   paymentProvider?: PaymentGatewayProvider
+  aiProvider?: AIProvider
   realtimeService?: RealtimeService
   rateLimits?: RateLimiterOverrides & {
     searchMax?: number
@@ -105,6 +127,7 @@ export interface CreateAppOptions {
     paymentMax?: number
     reportMax?: number
     supportMax?: number
+    aiMax?: number
   }
 }
 
@@ -124,6 +147,9 @@ export interface CreatedAppBundle {
   ownerManagementService: OwnerAndCustomerManagementService
   reviewsAndReportsService: ReviewsAndReportsService
   supportAndDisputesService: SupportAndDisputesService
+  aiService: AIService
+  aiUsageService: AIUsageService
+  aiAssistantService: AIAssistantService
 }
 
 export function createAppWithServices(options: CreateAppOptions = {}): CreatedAppBundle {
@@ -273,7 +299,73 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     realtimeService,
   })
 
+  // Phase 7 – AI & Smart Parking Services
+  const aiProviderRegistry = new AIProviderRegistry(config, options.aiProvider)
+  const aiGuardrailService = new AIGuardrailService()
+  const aiPromptService = new AIPromptService()
+  const aiUsageService = new AIUsageService({
+    prisma,
+    config,
+    audit: auditService,
+  })
+  const aiService = new AIService({
+    config,
+    registry: aiProviderRegistry,
+    usage: aiUsageService,
+    guardrails: aiGuardrailService,
+  })
+  const aiSearchService = new AIParkingSearchService({
+    prisma,
+    aiService,
+    promptService: aiPromptService,
+    discoveryService: parkingDiscoveryService,
+    availabilityService,
+    pricingService,
+  })
+  const aiRecommendationService = new AIRecommendationService({
+    prisma,
+    aiService,
+    discoveryService: parkingDiscoveryService,
+    availabilityService,
+    pricingService,
+  })
+  const aiAssistantService = new AIAssistantService({
+    prisma,
+    aiService,
+    promptService: aiPromptService,
+    discoveryService: parkingDiscoveryService,
+    pricingService,
+    supportService: supportAndDisputesService,
+  })
+  const aiListingWriterService = new AIListingWriterService({
+    aiService,
+    promptService: aiPromptService,
+  })
+  const aiOwnerAnalyticsService = new AIOwnerAnalyticsService({
+    prisma,
+    aiService,
+    promptService: aiPromptService,
+  })
+  const aiAdminAnalyticsService = new AIAdminAnalyticsService({
+    prisma,
+    aiService,
+    promptService: aiPromptService,
+    riskService,
+    auditService,
+  })
+  const aiController = new AIController({
+    aiService,
+    usageService: aiUsageService,
+    searchService: aiSearchService,
+    recommendationService: aiRecommendationService,
+    assistantService: aiAssistantService,
+    listingWriterService: aiListingWriterService,
+    ownerAnalyticsService: aiOwnerAnalyticsService,
+    adminAnalyticsService: aiAdminAnalyticsService,
+  })
+
   const authenticate = createAuthenticateMiddleware(jwtService)
+  const optionalAuthenticate = createOptionalAuthenticateMiddleware(jwtService)
   const authorize = createAuthorizeMiddleware(prisma)
   const authorizeRoles = (roles: Parameters<typeof authorize>) => authorize(...roles)
   const csrfProtection = createCsrfProtectionMiddleware(config)
@@ -283,6 +375,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   const paymentRateLimiter = createPaymentRateLimiter(config, options.rateLimits)
   const reportRateLimiter = createReportRateLimiter(config, options.rateLimits)
   const supportRateLimiter = createSupportRateLimiter(config, options.rateLimits)
+  const aiRateLimiter = createAIRateLimiter(config, options.rateLimits)
 
   const app = express()
   app.disable('x-powered-by')
@@ -329,6 +422,8 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
           paymentsEnabled: paymentProvider.isEnabled(),
           paymentsMode: paymentProvider.getMode(),
           routeEnabled: paymentProvider.isRouteEnabled(),
+          aiEnabled: config.AI_ENABLED,
+          aiProvider: aiProviderRegistry.getActiveProvider().name,
         },
       })
     } catch (error) {
@@ -374,6 +469,15 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
       authenticate,
       authorize,
       verifyRateLimiter: bookingVerifyRateLimiter,
+    }),
+  )
+  app.use(
+    '/api/v1/owners',
+    createOwnerAIRouter({
+      controller: aiController,
+      authenticate,
+      authorize,
+      aiRateLimiter,
     }),
   )
   app.use(
@@ -498,7 +602,27 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     }),
   )
 
+  // Phase 7 AI & Smart Parking routes
+  app.use(
+    '/api/v1/ai',
+    createAIRouter({
+      controller: aiController,
+      authenticate,
+      optionalAuthenticate,
+      authorize,
+      aiRateLimiter,
+    }),
+  )
+
   // Admin routers
+  app.use(
+    '/api/v1/admin',
+    createAdminAIRouter({
+      controller: aiController,
+      authenticate,
+      authorize,
+    }),
+  )
   app.use(
     '/api/v1/admin',
     createAdminTrustOpsRouter({
@@ -563,6 +687,9 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     ownerManagementService,
     reviewsAndReportsService,
     supportAndDisputesService,
+    aiService,
+    aiUsageService,
+    aiAssistantService,
   }
 }
 

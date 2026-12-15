@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Scale,
   ShieldCheck,
+  Sparkles,
   Star,
   UserCheck,
   Users,
@@ -38,7 +39,10 @@ interface NavItem {
 const ADMIN_NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Dashboard',
-    items: [{ to: '/admin/portal', label: 'Overview & Analytics', icon: LayoutDashboard, exact: true }],
+    items: [
+      { to: '/admin/portal', label: 'Overview & Analytics', icon: LayoutDashboard, exact: true },
+      { to: '/admin/ai-insights', label: 'AI Insights & Usage', icon: Sparkles },
+    ],
   },
   {
     title: 'User Management',

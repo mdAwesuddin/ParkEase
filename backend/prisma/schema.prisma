@@ -95,6 +95,18 @@ model User {
   riskFlagsOnUser             OperationalRiskFlag[]         @relation("RiskFlagUser")
   riskFlagsReviewed           OperationalRiskFlag[]         @relation("RiskFlagReviewer")
   adminAuditLogs              AdminAuditLog[]               @relation("AdminAuditActor")
+  // Phase 7 – AI & Smart Parking relations
+  aiSettingsUpdated           AISettingsConfig[]            @relation("AISettingsUpdater")
+  aiUsageRecords              AIUsageRecord[]               @relation("AIUsageUser")
+  aiPreference                CustomerAIPreference?
+  aiConversations             AIConversation[]              @relation("AIConversationUser")
+  aiRecommendationFeedback    AIRecommendationFeedback[]    @relation("AIFeedbackUser")
+  ownerDemandForecasts        OwnerDemandForecast[]         @relation("OwnerForecastOwner")
+  pricingRecommendationsOwned PricingRecommendation[]       @relation("PricingRecOwner")
+  pricingRecommendationsActed PricingRecommendation[]       @relation("PricingRecActor")
+  listingPricingChanges       ListingPricingHistory[]       @relation("PricingHistoryActor")
+  ownerAiInsights             AIInsightRecord[]             @relation("AIInsightOwner")
+  generatedAiInsights         AIInsightRecord[]             @relation("AIInsightGenerator")
 
   @@index([email])
   @@index([accountStatus])
@@ -289,6 +301,11 @@ model ParkingListing {
   reviews          CustomerReview[]
   reports          MarketplaceReport[]
   riskFlags        OperationalRiskFlag[]
+  // Phase 7 – AI & Smart Parking relations
+  aiFeedback              AIRecommendationFeedback[]
+  demandForecasts         OwnerDemandForecast[]
+  pricingRecommendations  PricingRecommendation[]
+  pricingHistory          ListingPricingHistory[]
 
   @@index([ownerId, status])
   @@index([status, city])
@@ -1160,6 +1177,8 @@ enum RiskSignalType {
   ABUSIVE_REVIEWS
   REPEATED_NO_SHOWS
   SUSPICIOUS_PROFILE_CHANGES
+  UNUSUAL_PRICE_CHANGE
+  HIGH_VOLUME_DUPLICATE_REPORTS
   OTHER
 }
 
@@ -1558,4 +1577,282 @@ model AdminAuditLog {
   @@index([action, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@map("admin_audit_logs")
+}
+
+// ============================================================================
+// PHASE 7 – AI & SMART PARKING
+// ============================================================================
+
+enum AIFeatureType {
+  NL_SEARCH
+  RECOMMENDATIONS
+  PARKING_ASSISTANT
+  SUPPORT_ASSISTANT
+  LISTING_WRITER
+  OWNER_INSIGHTS
+  DEMAND_FORECAST
+  PRICING_RECOMMENDATION
+  ADMIN_INSIGHTS
+  ANOMALY_DETECTION
+}
+
+enum AIProviderType {
+  GEMINI
+  OPENAI
+  OPENAI_COMPATIBLE
+  DISABLED
+}
+
+enum AIMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum AIFeedbackKind {
+  HELPFUL
+  NOT_HELPFUL
+  INACCURATE
+  INAPPROPRIATE
+  CLICKED
+  BOOKED
+  DISMISSED
+}
+
+enum AIInsightScope {
+  OWNER
+  ADMIN
+  PLATFORM
+}
+
+enum PricingRecommendationStatus {
+  SUGGESTED
+  ACCEPTED
+  DISMISSED
+  EXPIRED
+}
+
+model AISettingsConfig {
+  id                       String   @id @default(uuid()) @db.Uuid
+  configKey                String   @unique @default("default") @map("config_key") @db.VarChar(32)
+  aiEnabled                Boolean  @default(false) @map("ai_enabled")
+  enabledFeaturesJson      Json     @map("enabled_features_json")
+  dailyGlobalRequestLimit  Int      @default(1000) @map("daily_global_request_limit")
+  dailyPerUserRequestLimit Int      @default(30) @map("daily_per_user_request_limit")
+  maxInputChars            Int      @default(2000) @map("max_input_chars")
+  maxOutputTokens          Int      @default(1500) @map("max_output_tokens")
+  requestTimeoutMs         Int      @default(15000) @map("request_timeout_ms")
+  cacheEnabled             Boolean  @default(true) @map("cache_enabled")
+  cacheTtlSeconds          Int      @default(300) @map("cache_ttl_seconds")
+  personalizationEnabled   Boolean  @default(true) @map("personalization_enabled")
+  conversationRetentionDays Int     @default(30) @map("conversation_retention_days")
+  updatedByAdminId         String?  @map("updated_by_admin_id") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  updatedByAdmin User? @relation("AISettingsUpdater", fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+
+  @@map("ai_settings_config")
+}
+
+model AIUsageRecord {
+  id                     String         @id @default(uuid()) @db.Uuid
+  userId                 String?        @map("user_id") @db.Uuid
+  userRole               Role?          @map("user_role")
+  feature                AIFeatureType
+  provider               AIProviderType
+  model                  String         @db.VarChar(120)
+  promptTokens           Int            @default(0) @map("prompt_tokens")
+  completionTokens       Int            @default(0) @map("completion_tokens")
+  totalTokens            Int            @default(0) @map("total_tokens")
+  estimatedCostUsdMicros Int            @default(0) @map("estimated_cost_usd_micros")
+  durationMs             Int            @default(0) @map("duration_ms")
+  success                Boolean        @default(true)
+  cached                 Boolean        @default(false)
+  fallbackUsed           Boolean        @default(false) @map("fallback_used")
+  errorCode              String?        @map("error_code") @db.VarChar(64)
+  createdAt              DateTime       @default(now()) @map("created_at")
+
+  user User? @relation("AIUsageUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([feature, createdAt(sort: Desc)])
+  @@index([provider, model, createdAt(sort: Desc)])
+  @@map("ai_usage_records")
+}
+
+model CustomerAIPreference {
+  id                      String           @id @default(uuid()) @db.Uuid
+  userId                  String           @unique @map("user_id") @db.Uuid
+  personalizationEnabled  Boolean          @default(true) @map("personalization_enabled")
+  preferredVehicleType    VehicleType?     @map("preferred_vehicle_type")
+  preferredCategory       ParkingCategory? @map("preferred_category")
+  preferredAmenitiesJson  Json             @default("[]") @map("preferred_amenities_json")
+  preferredCity           String?          @map("preferred_city") @db.VarChar(120)
+  maxHourlyBudgetPaise    Int?             @map("max_hourly_budget_paise")
+  recentSearchQueriesJson Json             @default("[]") @map("recent_search_queries_json")
+  clearedAt               DateTime?        @map("cleared_at")
+  createdAt               DateTime         @default(now()) @map("created_at")
+  updatedAt               DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customer_ai_preferences")
+}
+
+model AIConversation {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  contextType       String   @default("PARKING_ASSISTANT") @map("context_type") @db.VarChar(32)
+  title             String   @db.VarChar(160)
+  escalatedTicketId String?  @map("escalated_ticket_id") @db.Uuid
+  expiresAt         DateTime @map("expires_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user     User                    @relation("AIConversationUser", fields: [userId], references: [id], onDelete: Cascade)
+  messages AIConversationMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("ai_conversations")
+}
+
+model AIConversationMessage {
+  id               String        @id @default(uuid()) @db.Uuid
+  conversationId   String        @map("conversation_id") @db.Uuid
+  role             AIMessageRole
+  content          String        @db.Text
+  groundingRefsJson Json?        @map("grounding_refs_json")
+  providerUsed     String?       @map("provider_used") @db.VarChar(48)
+  fallbackUsed     Boolean       @default(false) @map("fallback_used")
+  flaggedIncorrect Boolean       @default(false) @map("flagged_incorrect")
+  flagReason       String?       @map("flag_reason") @db.VarChar(500)
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  conversation AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt(sort: Asc)])
+  @@map("ai_conversation_messages")
+}
+
+model AIRecommendationFeedback {
+  id            String         @id @default(uuid()) @db.Uuid
+  userId        String?        @map("user_id") @db.Uuid
+  listingId     String         @map("listing_id") @db.Uuid
+  feature       AIFeatureType  @default(RECOMMENDATIONS)
+  feedbackKind  AIFeedbackKind @map("feedback_kind")
+  rankPosition  Int?           @map("rank_position")
+  scoreSnapshot Int?           @map("score_snapshot")
+  reason        String?        @db.VarChar(500)
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  user    User?          @relation("AIFeedbackUser", fields: [userId], references: [id], onDelete: SetNull)
+  listing ParkingListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("ai_recommendation_feedback")
+}
+
+model OwnerDemandForecast {
+  id                      String   @id @default(uuid()) @db.Uuid
+  ownerId                 String   @map("owner_id") @db.Uuid
+  listingId               String?  @map("listing_id") @db.Uuid
+  periodStart             DateTime @map("period_start")
+  periodEnd               DateTime @map("period_end")
+  horizonDays             Int      @map("horizon_days")
+  insufficientData        Boolean  @default(false) @map("insufficient_data")
+  historicalDaysAnalyzed  Int      @default(0) @map("historical_days_analyzed")
+  historicalBookingsCount Int      @default(0) @map("historical_bookings_count")
+  methodology             String   @db.VarChar(120)
+  confidenceLevel         String   @map("confidence_level") @db.VarChar(24)
+  backtestMae             Decimal? @map("backtest_mae") @db.Decimal(8, 3)
+  forecastJson            Json     @map("forecast_json")
+  generatedAt             DateTime @default(now()) @map("generated_at")
+  createdAt               DateTime @default(now()) @map("created_at")
+
+  owner   User            @relation("OwnerForecastOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  listing ParkingListing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, generatedAt(sort: Desc)])
+  @@index([listingId, generatedAt(sort: Desc)])
+  @@map("owner_demand_forecasts")
+}
+
+model PricingRecommendation {
+  id                         String                      @id @default(uuid()) @db.Uuid
+  ownerId                    String                      @map("owner_id") @db.Uuid
+  listingId                  String                      @map("listing_id") @db.Uuid
+  vehicleType                VehicleType?                @map("vehicle_type")
+  currentHourlyRatePaise     Int                         @map("current_hourly_rate_paise")
+  suggestedMinHourlyPaise    Int                         @map("suggested_min_hourly_paise")
+  suggestedMaxHourlyPaise    Int                         @map("suggested_max_hourly_paise")
+  suggestedTargetHourlyPaise Int                         @map("suggested_target_hourly_paise")
+  comparableCount            Int                         @default(0) @map("comparable_count")
+  confidenceLevel            String                      @map("confidence_level") @db.VarChar(24)
+  factorsJson                Json                        @map("factors_json")
+  considerationsJson         Json                        @map("considerations_json")
+  status                     PricingRecommendationStatus @default(SUGGESTED)
+  actedByUserId              String?                     @map("acted_by_user_id") @db.Uuid
+  actedAt                    DateTime?                   @map("acted_at")
+  appliedHourlyRatePaise     Int?                        @map("applied_hourly_rate_paise")
+  expiresAt                  DateTime                    @map("expires_at")
+  createdAt                  DateTime                    @default(now()) @map("created_at")
+  updatedAt                  DateTime                    @updatedAt @map("updated_at")
+
+  owner          User                    @relation("PricingRecOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  listing        ParkingListing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  actedBy        User?                   @relation("PricingRecActor", fields: [actedByUserId], references: [id], onDelete: SetNull)
+  pricingHistory ListingPricingHistory[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([listingId, status])
+  @@map("pricing_recommendations")
+}
+
+model ListingPricingHistory {
+  id                      String       @id @default(uuid()) @db.Uuid
+  listingId               String       @map("listing_id") @db.Uuid
+  vehicleType             VehicleType? @map("vehicle_type")
+  previousHourlyRatePaise Int?         @map("previous_hourly_rate_paise")
+  newHourlyRatePaise      Int          @map("new_hourly_rate_paise")
+  previousDailyRatePaise  Int?         @map("previous_daily_rate_paise")
+  newDailyRatePaise       Int?         @map("new_daily_rate_paise")
+  changedByUserId         String       @map("changed_by_user_id") @db.Uuid
+  source                  String       @db.VarChar(48)
+  pricingRecommendationId String?      @map("pricing_recommendation_id") @db.Uuid
+  note                    String?      @db.Text
+  createdAt               DateTime     @default(now()) @map("created_at")
+
+  listing               ParkingListing         @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  changedBy             User                   @relation("PricingHistoryActor", fields: [changedByUserId], references: [id], onDelete: Restrict)
+  pricingRecommendation PricingRecommendation? @relation(fields: [pricingRecommendationId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, createdAt(sort: Desc)])
+  @@map("listing_pricing_history")
+}
+
+model AIInsightRecord {
+  id                  String         @id @default(uuid()) @db.Uuid
+  scope               AIInsightScope
+  category            String         @db.VarChar(64)
+  ownerId             String?        @map("owner_id") @db.Uuid
+  generatedByUserId   String?        @map("generated_by_user_id") @db.Uuid
+  dateFrom            DateTime?      @map("date_from")
+  dateTo              DateTime?      @map("date_to")
+  metricsSnapshotJson Json           @map("metrics_snapshot_json")
+  summaryText         String         @map("summary_text") @db.Text
+  highlightsJson      Json           @map("highlights_json")
+  aiEnhanced          Boolean        @default(false) @map("ai_enhanced")
+  providerUsed        String?        @map("provider_used") @db.VarChar(48)
+  createdAt           DateTime       @default(now()) @map("created_at")
+
+  owner       User? @relation("AIInsightOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  generatedBy User? @relation("AIInsightGenerator", fields: [generatedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([scope, category, createdAt(sort: Desc)])
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@map("ai_insight_records")
 }

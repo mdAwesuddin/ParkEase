@@ -168,6 +168,16 @@ export const authApi = createApi({
     'AdminDisputes',
     'AdminAuditLogs',
     'AdminRiskFlags',
+    'AIStatus',
+    'AIRecommendations',
+    'AIPreferences',
+    'AIConversations',
+    'OwnerInsights',
+    'OwnerDemandForecast',
+    'OwnerPricingRecs',
+    'AdminAIInsights',
+    'AdminAIUsage',
+    'AdminAISettings',
   ],
   endpoints: (builder) => ({
     requestPublicOtp: builder.mutation<

@@ -114,7 +114,18 @@ export function createTestPrisma(): PrismaClient {
 }
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
-  // Phase 6 tables first
+  // Phase 7 tables first
+  await prisma.aIInsightRecord.deleteMany()
+  await prisma.listingPricingHistory.deleteMany()
+  await prisma.pricingRecommendation.deleteMany()
+  await prisma.ownerDemandForecast.deleteMany()
+  await prisma.aIRecommendationFeedback.deleteMany()
+  await prisma.aIConversationMessage.deleteMany()
+  await prisma.aIConversation.deleteMany()
+  await prisma.customerAIPreference.deleteMany()
+  await prisma.aIUsageRecord.deleteMany()
+  await prisma.aISettingsConfig.deleteMany()
+  // Phase 6 tables
   await prisma.adminAuditLog.deleteMany()
   await prisma.operationalRiskFlag.deleteMany()
   await prisma.disputeStatusHistory.deleteMany()
@@ -197,12 +208,14 @@ export function createTestHarness(options: {
   privateDocumentStorage?: PrivateDocumentStorageProvider
   geocoder?: GeocodingProvider
   paymentProvider?: import('../src/modules/bookings/payment.provider.js').PaymentGatewayProvider
+  aiProvider?: import('../src/modules/ai/ai.provider.js').AIProvider
   rateLimits?: RateLimiterOverrides & {
     searchMax?: number
     verifyMax?: number
     paymentMax?: number
     reportMax?: number
     supportMax?: number
+    aiMax?: number
   }
 }) {
   const config = createTestConfig(options.configOverrides)
@@ -222,6 +235,7 @@ export function createTestHarness(options: {
     privateDocumentStorage,
     geocoder: options.geocoder ?? new StubGeocodingProvider(),
     paymentProvider: options.paymentProvider,
+    aiProvider: options.aiProvider,
     rateLimits: options.rateLimits ?? {
       ipMax: 200,
       emailMax: 100,
@@ -230,6 +244,7 @@ export function createTestHarness(options: {
       paymentMax: 500,
       reportMax: 500,
       supportMax: 500,
+      aiMax: 500,
     },
   })
 
@@ -244,6 +259,8 @@ export function createTestHarness(options: {
     paymentProvider: bundle.paymentProvider,
     realtimeService: bundle.realtimeService,
     jwtService: bundle.jwtService,
+    aiService: bundle.aiService,
+    aiUsageService: bundle.aiUsageService,
     config,
     provider,
     mediaStorage,

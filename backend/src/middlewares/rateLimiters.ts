@@ -174,5 +174,32 @@ export function createSupportRateLimiter(
   })
 }
 
+export function createAIRateLimiter(
+  config: AppEnv,
+  overrides: { windowMs?: number; aiMax?: number } = {},
+) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const aiMax = overrides.aiMax ?? config.RATE_LIMIT_AI_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: aiMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator(req: Request): string {
+      return req.auth?.userId ? `ai-user:${req.auth.userId}` : `ai-ip:${req.ip ?? 'unknown'}`
+    },
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many AI requests. Please wait a moment before trying again.',
+        },
+      })
+    },
+  })
+}
+
 
 

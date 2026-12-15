@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { CheckCircle2, LifeBuoy, Loader2, Paperclip, Scale, Send } from 'lucide-react'
+import { Bot, CheckCircle2, LifeBuoy, Loader2, Paperclip, Scale, Send } from 'lucide-react'
 import { Navbar } from '@/components/layout/Navbar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { ParkingAssistant } from '@/features/ai/components/ParkingAssistant'
 import { extractApiError } from '@/features/auth/authApi'
 import {
   DisputeStatusBadge,
@@ -27,10 +28,10 @@ export function SupportPortalPage({
   defaultTab = 'tickets',
   portalLabel = 'Customer Support & Disputes',
 }: {
-  defaultTab?: 'tickets' | 'disputes'
+  defaultTab?: 'tickets' | 'disputes' | 'assistant'
   portalLabel?: string
 }) {
-  const [tab, setTab] = useState<'tickets' | 'disputes'>(defaultTab)
+  const [tab, setTab] = useState<'tickets' | 'disputes' | 'assistant'>(defaultTab)
   const [category, setCategory] = useState<SupportTicketCategory>('BOOKING_ISSUE')
   const [priority, setPriority] = useState<SupportTicketPriority>('MEDIUM')
   const [subject, setSubject] = useState('')
@@ -110,7 +111,16 @@ export function SupportPortalPage({
               disputes.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant={tab === 'assistant' ? 'default' : 'outline'}
+              onClick={() => setTab('assistant')}
+              data-testid="support-ai-assistant-tab"
+            >
+              <Bot className="h-4 w-4" />
+              AI Support Assistant
+            </Button>
             <Button
               size="sm"
               variant={tab === 'tickets' ? 'default' : 'outline'}
@@ -142,7 +152,9 @@ export function SupportPortalPage({
           </div>
         )}
 
-        {tab === 'tickets' ? (
+        {tab === 'assistant' ? (
+          <ParkingAssistant contextType="SUPPORT_ASSISTANT" compact />
+        ) : tab === 'tickets' ? (
           <div className="space-y-6">
             <Card>
               <CardHeader>

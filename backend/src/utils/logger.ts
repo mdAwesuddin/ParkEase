@@ -9,13 +9,23 @@ const REDACTED_KEYS = new Set([
   'authorization',
   'cookie',
   'secret',
+  'apiKey',
+  'aiApiKey',
+  'AI_API_KEY',
 ])
 
 function redactObject(meta?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!meta) return undefined
   const safe: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(meta)) {
-    if (REDACTED_KEYS.has(key) || key.toLowerCase().includes('secret') || key.toLowerCase().includes('otp')) {
+    const lower = key.toLowerCase()
+    if (
+      REDACTED_KEYS.has(key) ||
+      lower.includes('secret') ||
+      lower.includes('otp') ||
+      lower.includes('apikey') ||
+      lower.includes('api_key')
+    ) {
       safe[key] = '[REDACTED]'
     } else {
       safe[key] = value

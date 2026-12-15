@@ -1,26 +1,71 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion'
-import { Building2, LogOut, Menu, User, X } from 'lucide-react'
+import {
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  ChevronDown,
+  CreditCard,
+  Landmark,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  Scale,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  User,
+  UserCheck,
+  X,
+} from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { BrandLogo } from '@/components/shared/BrandLogo'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useLogoutMutation } from '@/features/auth/authApi'
 import { clearAuth, setActiveRole } from '@/features/auth/authSlice'
 import { EASE_OUT_EXPO } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
-const NAV_LINKS = [
+interface NavLinkItem {
+  label: string
+  href: string
+  isRoute: boolean
+  exact?: boolean
+  icon?: typeof Search
+}
+
+const GUEST_NAV_LINKS: readonly NavLinkItem[] = [
   { label: 'Home', href: '/#home', isRoute: false },
   { label: 'Find Parking', href: '/search', isRoute: true },
+  { label: 'AI Assistant', href: '/parking-assistant', isRoute: true },
   { label: 'How It Works', href: '/#how-it-works', isRoute: false },
   { label: 'For Owners', href: '/#for-owners', isRoute: false },
-  { label: 'About Us', href: '/#about-us', isRoute: false },
-] as const
+]
+
+const CUSTOMER_NAV_LINKS: readonly NavLinkItem[] = [
+  { label: 'Find Parking', href: '/search', isRoute: true, icon: Search },
+  { label: 'AI Assistant', href: '/parking-assistant', isRoute: true, icon: Sparkles },
+  { label: 'My Bookings', href: '/bookings', isRoute: true, icon: CalendarCheck },
+  { label: 'Payments', href: '/payments', isRoute: true, icon: CreditCard },
+  { label: 'Support', href: '/support', isRoute: true, icon: LifeBuoy },
+]
+
+const OWNER_NAV_LINKS: readonly NavLinkItem[] = [
+  { label: 'My Listings', href: '/owner/listings', isRoute: true, icon: Building2 },
+  { label: 'Gate & Bookings', href: '/owner/bookings', isRoute: true, icon: CalendarCheck },
+  { label: 'Earnings', href: '/owner/earnings', isRoute: true, icon: CreditCard },
+  { label: 'Insights', href: '/owner/insights', isRoute: true, icon: BarChart3 },
+  { label: 'Reviews', href: '/owner/reviews', isRoute: true, icon: Star },
+]
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
@@ -37,6 +82,40 @@ export function Navbar() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  const hasCustomer = Boolean(user?.roles.includes('CUSTOMER'))
+  const hasOwner = Boolean(user?.roles.includes('OWNER'))
+  const hasAdmin = Boolean(user?.roles.includes('ADMIN'))
+  const isMultiRole = hasCustomer && hasOwner
+
+  // Determine the clean active workspace mode so the header never displays both Driver & Owner bars simultaneously
+  const onOwnerRoute = location.pathname.startsWith('/owner')
+  const effectiveMode: 'GUEST' | 'CUSTOMER' | 'OWNER' | 'ADMIN' = !user
+    ? 'GUEST'
+    : onOwnerRoute && hasOwner
+      ? 'OWNER'
+      : activeRole === 'OWNER' && hasOwner
+        ? 'OWNER'
+        : hasCustomer
+          ? 'CUSTOMER'
+          : hasOwner
+            ? 'OWNER'
+            : hasAdmin
+              ? 'ADMIN'
+              : 'GUEST'
+
+  const centerLinks: readonly NavLinkItem[] =
+    effectiveMode === 'OWNER'
+      ? OWNER_NAV_LINKS
+      : effectiveMode === 'CUSTOMER'
+        ? CUSTOMER_NAV_LINKS
+        : GUEST_NAV_LINKS
+
+  const isLinkActive = (item: NavLinkItem) => {
+    if (!item.isRoute) return false
+    if (item.exact) return location.pathname === item.href
+    return location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)
+  }
+
   const handleAnchorClick = (href: string) => {
     setMobileOpen(false)
     if (location.pathname === '/' && href.startsWith('/#')) {
@@ -48,8 +127,20 @@ export function Navbar() {
     }
   }
 
+  const handleSwitchMode = (target: 'CUSTOMER' | 'OWNER') => {
+    setMobileOpen(false)
+    setAccountMenuOpen(false)
+    dispatch(setActiveRole(target))
+    if (target === 'OWNER') {
+      navigate('/owner/listings')
+    } else {
+      navigate('/search')
+    }
+  }
+
   const handleLogout = async () => {
     setMobileOpen(false)
+    setAccountMenuOpen(false)
     try {
       await logoutMutation().unwrap()
     } finally {
@@ -58,35 +149,57 @@ export function Navbar() {
     }
   }
 
-  const hasCustomer = Boolean(user?.roles.includes('CUSTOMER'))
-  const hasOwner = Boolean(user?.roles.includes('OWNER'))
+  const displayName =
+    effectiveMode === 'OWNER'
+      ? user?.ownerProfile?.businessName || user?.ownerProfile?.displayName || user?.email?.split('@')[0] || 'Owner'
+      : user?.customerProfile?.displayName || user?.email?.split('@')[0] || 'Account'
+
+  const avatarInitial = displayName.charAt(0).toUpperCase()
 
   return (
     <header
       className={cn(
         'sticky top-0 z-40 w-full transition-shadow duration-300',
         scrolled
-          ? 'border-b border-slate-200 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.07)]'
+          ? 'border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-[0_4px_20px_rgba(15,23,42,0.07)]'
           : 'border-b border-slate-100 bg-white',
       )}
     >
-      <div className="container flex h-[74px] items-center justify-between gap-4">
-        <Link
-          to="/"
-          onClick={() => handleAnchorClick('/#home')}
-          className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal rounded-xl"
-          aria-label="Parqorbit Home"
-        >
-          <BrandLogo className="transition-transform duration-200 group-hover:scale-[1.02]" />
-        </Link>
+      <div className="container flex h-[72px] items-center justify-between gap-4">
+        {/* Left: Brand Logo + Active Workspace Indicator */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            to={effectiveMode === 'OWNER' ? '/owner/listings' : '/'}
+            onClick={() => effectiveMode !== 'OWNER' && handleAnchorClick('/#home')}
+            className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal rounded-xl"
+            aria-label="Parqorbit Home"
+          >
+            <BrandLogo className="transition-transform duration-200 group-hover:scale-[1.02]" />
+          </Link>
+          {effectiveMode === 'OWNER' && (
+            <Badge variant="teal" className="hidden xl:inline-flex text-[10px] font-bold uppercase tracking-wider">
+              Owner
+            </Badge>
+          )}
+        </div>
 
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
-          {NAV_LINKS.map((item) =>
-            item.isRoute ? (
+        {/* Center: Clean, Single-Line Context-Aware Navigation (max 5 links, never wraps) */}
+        <nav
+          className="hidden lg:flex items-center gap-1 min-w-0"
+          aria-label="Main navigation"
+        >
+          {centerLinks.map((item) => {
+            const active = isLinkActive(item)
+            return item.isRoute ? (
               <Link
                 key={item.label}
                 to={item.href}
-                className="relative rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/90 hover:text-brand-navy"
+                className={cn(
+                  'whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-brand-teal-soft text-brand-teal font-semibold'
+                    : 'text-slate-600 hover:bg-slate-100/90 hover:text-brand-navy',
+                )}
               >
                 {item.label}
               </Link>
@@ -100,118 +213,193 @@ export function Navbar() {
                     handleAnchorClick(item.href)
                   }
                 }}
-                className="relative rounded-lg px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/90 hover:text-brand-navy"
+                className="whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100/90 hover:text-brand-navy"
               >
                 {item.label}
               </a>
-            ),
-          )}
+            )
+          })}
         </nav>
 
-        {/* Right Actions: Public User/Owner Login OR Authenticated Account & Role Switcher */}
-        <div className="hidden lg:flex items-center gap-2">
-          {user && (hasCustomer || hasOwner) ? (
+        {/* Right: Role Switcher (if multi-role) + Clean Account Menu OR Guest Login CTAs */}
+        <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          {user && (hasCustomer || hasOwner || hasAdmin) ? (
             <>
-              {hasCustomer && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 px-3 text-xs font-semibold"
-                    onClick={() => {
-                      dispatch(setActiveRole('CUSTOMER'))
-                      navigate('/bookings')
-                    }}
-                  >
-                    My Bookings
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 px-3 text-xs font-semibold"
-                    onClick={() => {
-                      dispatch(setActiveRole('CUSTOMER'))
-                      navigate('/payments')
-                    }}
-                  >
-                    Payments
-                  </Button>
-                  <Button
-                    variant={activeRole === 'CUSTOMER' ? 'outline' : 'ghost'}
-                    size="sm"
-                    className="h-9 px-3.5 text-xs font-semibold"
-                    onClick={() => {
-                      dispatch(setActiveRole('CUSTOMER'))
-                      navigate('/account')
-                    }}
+              {isMultiRole && (
+                <div
+                  className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-0.5"
+                  role="group"
+                  aria-label="Switch workspace mode"
+                  data-testid="navbar-role-switcher"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMode('CUSTOMER')}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all',
+                      effectiveMode === 'CUSTOMER'
+                        ? 'bg-white text-brand-navy shadow-sm'
+                        : 'text-slate-500 hover:text-brand-navy',
+                    )}
                   >
                     <User className="h-3.5 w-3.5 text-brand-teal" />
-                    Driver Account
-                  </Button>
-                </>
-              )}
-              {hasOwner && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-9 px-3 text-xs font-semibold"
-                    onClick={() => {
-                      dispatch(setActiveRole('OWNER'))
-                      navigate('/owner/bookings')
-                    }}
-                  >
-                    Gate &amp; Bookings
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-9 px-3 text-xs font-semibold"
-                    onClick={() => {
-                      dispatch(setActiveRole('OWNER'))
-                      navigate('/owner/earnings')
-                    }}
-                  >
-                    Earnings
-                  </Button>
-                  <Button
-                    variant={activeRole === 'OWNER' ? 'navy' : 'outline'}
-                    size="sm"
-                    className="h-9 px-3.5 text-xs font-semibold"
-                    onClick={() => {
-                      dispatch(setActiveRole('OWNER'))
-                      navigate('/owner/listings')
-                    }}
+                    Driver
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMode('OWNER')}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all',
+                      effectiveMode === 'OWNER'
+                        ? 'bg-brand-navy text-white shadow-sm'
+                        : 'text-slate-500 hover:text-brand-navy',
+                    )}
                   >
                     <Building2 className="h-3.5 w-3.5 text-brand-teal" />
-                    My Listings
-                  </Button>
-                </>
+                    Owner
+                  </button>
+                </div>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 px-3 text-xs font-semibold"
-                onClick={() => {
-                  if (hasOwner && activeRole === 'OWNER') {
-                    navigate('/owner/support')
-                  } else {
-                    navigate('/support')
-                  }
-                }}
-              >
-                Support
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 px-3 text-xs font-semibold text-slate-600"
-                disabled={isLoggingOut}
-                onClick={() => void handleLogout()}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign Out
-              </Button>
+
+              {effectiveMode === 'ADMIN' && !hasCustomer && !hasOwner && (
+                <Button asChild size="sm" variant="navy" className="h-9 rounded-xl px-3.5 text-xs">
+                  <Link to="/admin/portal">
+                    <ShieldCheck className="h-3.5 w-3.5 text-brand-teal" />
+                    Admin Portal
+                  </Link>
+                </Button>
+              )}
+
+              <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid="navbar-account-menu-trigger"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white pl-2 pr-3 py-1.5 text-xs font-semibold text-brand-navy shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal"
+                  >
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-navy text-xs font-bold text-white shrink-0">
+                      {avatarInitial}
+                    </span>
+                    <span className="max-w-[110px] truncate">{displayName}</span>
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  sideOffset={8}
+                  className="w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+                >
+                  <div className="px-3 py-2.5 border-b border-slate-100">
+                    <p className="text-xs font-bold text-brand-navy truncate">{displayName}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {user.roles.map((r) => (
+                        <Badge
+                          key={r}
+                          variant={r === effectiveMode ? 'teal' : 'neutral'}
+                          className="text-[10px] px-1.5 py-0"
+                        >
+                          {r}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="py-1.5 space-y-0.5">
+                    {effectiveMode === 'OWNER' ? (
+                      <>
+                        <Link
+                          to="/owner/onboarding"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <UserCheck className="h-4 w-4 text-brand-teal" />
+                          Onboarding &amp; Verification
+                        </Link>
+                        <Link
+                          to="/owner/settlements"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <Landmark className="h-4 w-4 text-brand-teal" />
+                          Settlements &amp; Payouts
+                        </Link>
+                        <Link
+                          to="/owner/support"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <LifeBuoy className="h-4 w-4 text-brand-teal" />
+                          Owner Support &amp; Disputes
+                        </Link>
+                        <div className="my-1 border-t border-slate-100" />
+                        <Link
+                          to="/search"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <Search className="h-4 w-4 text-slate-400" />
+                          Browse Marketplace
+                        </Link>
+                        <Link
+                          to="/parking-assistant"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <Sparkles className="h-4 w-4 text-slate-400" />
+                          AI Parking Assistant
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        {hasCustomer && (
+                          <>
+                            <Link
+                              to="/account"
+                              onClick={() => setAccountMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                            >
+                              <User className="h-4 w-4 text-brand-teal" />
+                              Driver Account &amp; Profile
+                            </Link>
+                            <Link
+                              to="/support/disputes"
+                              onClick={() => setAccountMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                            >
+                              <Scale className="h-4 w-4 text-brand-teal" />
+                              Booking Disputes
+                            </Link>
+                          </>
+                        )}
+                      </>
+                    )}
+
+                    {hasAdmin && (
+                      <Link
+                        to="/admin/portal"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                      >
+                        <ShieldCheck className="h-4 w-4 text-brand-teal" />
+                        Admin Portal
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="pt-1.5 border-t border-slate-100">
+                    <button
+                      type="button"
+                      disabled={isLoggingOut}
+                      onClick={() => void handleLogout()}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {isLoggingOut ? 'Signing Out…' : 'Sign Out'}
+                    </button>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </>
           ) : (
             <>
@@ -219,7 +407,7 @@ export function Navbar() {
                 variant="ghost"
                 size="sm"
                 asChild
-                className="h-10 px-4 text-sm font-semibold"
+                className="h-10 px-4 text-sm font-semibold whitespace-nowrap"
               >
                 <Link to="/user/login">
                   <User className="h-4 w-4 text-slate-500" />
@@ -230,7 +418,7 @@ export function Navbar() {
                 variant="navy"
                 size="sm"
                 asChild
-                className="h-10 px-4 text-sm font-semibold transition-transform hover:-translate-y-0.5"
+                className="h-10 px-4 text-sm font-semibold whitespace-nowrap transition-transform hover:-translate-y-0.5"
               >
                 <Link to="/owner/login">
                   <Building2 className="h-4 w-4 text-brand-teal" />
@@ -241,6 +429,7 @@ export function Navbar() {
           )}
         </div>
 
+        {/* Mobile Hamburger */}
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
@@ -270,14 +459,51 @@ export function Navbar() {
             className="lg:hidden overflow-hidden border-t border-slate-200 bg-white shadow-card-hover"
           >
             <div className="container py-5 space-y-4">
+              {user && isMultiRole && (
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMode('CUSTOMER')}
+                    className={cn(
+                      'inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold',
+                      effectiveMode === 'CUSTOMER'
+                        ? 'bg-white text-brand-navy shadow-sm'
+                        : 'text-slate-600',
+                    )}
+                  >
+                    <User className="h-3.5 w-3.5 text-brand-teal" />
+                    Driver Mode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMode('OWNER')}
+                    className={cn(
+                      'inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold',
+                      effectiveMode === 'OWNER'
+                        ? 'bg-brand-navy text-white shadow-sm'
+                        : 'text-slate-600',
+                    )}
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-brand-teal" />
+                    Owner Mode
+                  </button>
+                </div>
+              )}
+
               <nav className="flex flex-col space-y-1" aria-label="Mobile navigation">
-                {NAV_LINKS.map((item) =>
-                  item.isRoute ? (
+                {centerLinks.map((item) => {
+                  const active = isLinkActive(item)
+                  return item.isRoute ? (
                     <Link
                       key={item.label}
                       to={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-brand-navy"
+                      className={cn(
+                        'rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors',
+                        active
+                          ? 'bg-brand-teal-soft text-brand-teal'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-brand-navy',
+                      )}
                     >
                       {item.label}
                     </Link>
@@ -295,58 +521,61 @@ export function Navbar() {
                     >
                       {item.label}
                     </a>
-                  ),
-                )}
+                  )
+                })}
               </nav>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-100">
-                {user && (hasCustomer || hasOwner) ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 border-t border-slate-100">
+                {user && (hasCustomer || hasOwner || hasAdmin) ? (
                   <>
-                    {hasCustomer && (
-                      <Button
-                        variant="outline"
-                        className="w-full justify-center"
-                        onClick={() => {
-                          setMobileOpen(false)
-                          dispatch(setActiveRole('CUSTOMER'))
-                          navigate('/account')
-                        }}
-                      >
-                        <User className="h-4 w-4 text-brand-teal" />
-                        Driver Account
+                    {effectiveMode === 'OWNER' ? (
+                      <>
+                        <Button variant="outline" asChild className="w-full justify-center">
+                          <Link to="/owner/onboarding" onClick={() => setMobileOpen(false)}>
+                            Onboarding &amp; KYC
+                          </Link>
+                        </Button>
+                        <Button variant="outline" asChild className="w-full justify-center">
+                          <Link to="/owner/settlements" onClick={() => setMobileOpen(false)}>
+                            Settlements
+                          </Link>
+                        </Button>
+                        <Button variant="outline" asChild className="w-full justify-center sm:col-span-2">
+                          <Link to="/owner/support" onClick={() => setMobileOpen(false)}>
+                            Owner Support &amp; Disputes
+                          </Link>
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        {hasCustomer && (
+                          <Button variant="outline" asChild className="w-full justify-center">
+                            <Link to="/account" onClick={() => setMobileOpen(false)}>
+                              <User className="h-4 w-4 text-brand-teal" />
+                              Driver Account
+                            </Link>
+                          </Button>
+                        )}
+                        <Button variant="outline" asChild className="w-full justify-center">
+                          <Link to="/support/disputes" onClick={() => setMobileOpen(false)}>
+                            Disputes
+                          </Link>
+                        </Button>
+                      </>
+                    )}
+
+                    {hasAdmin && (
+                      <Button variant="navy" asChild className="w-full justify-center sm:col-span-2">
+                        <Link to="/admin/portal" onClick={() => setMobileOpen(false)}>
+                          <ShieldCheck className="h-4 w-4 text-brand-teal" />
+                          Admin Portal
+                        </Link>
                       </Button>
                     )}
-                    {hasOwner && (
-                      <Button
-                        variant="navy"
-                        className="w-full justify-center"
-                        onClick={() => {
-                          setMobileOpen(false)
-                          dispatch(setActiveRole('OWNER'))
-                          navigate('/owner/listings')
-                        }}
-                      >
-                        <Building2 className="h-4 w-4 text-brand-teal" />
-                        My Listings
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      className="w-full justify-center sm:col-span-2"
-                      onClick={() => {
-                        setMobileOpen(false)
-                        if (hasOwner && activeRole === 'OWNER') {
-                          navigate('/owner/support')
-                        } else {
-                          navigate('/support')
-                        }
-                      }}
-                    >
-                      Support &amp; Disputes
-                    </Button>
+
                     <Button
                       variant="ghost"
-                      className="w-full justify-center sm:col-span-2"
+                      className="w-full justify-center sm:col-span-2 text-red-600 hover:bg-red-50 hover:text-red-700"
                       onClick={() => void handleLogout()}
                     >
                       <LogOut className="h-4 w-4" />

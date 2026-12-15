@@ -26,3 +26,30 @@ export function createAuthenticateMiddleware(jwtService: JwtService) {
     }
   }
 }
+
+export function createOptionalAuthenticateMiddleware(jwtService: JwtService) {
+  return function optionalAuthenticate(req: Request, _res: Response, next: NextFunction): void {
+    const header = req.headers.authorization
+    if (!header || !header.startsWith('Bearer ')) {
+      next()
+      return
+    }
+
+    const token = header.slice('Bearer '.length).trim()
+    if (!token) {
+      next()
+      return
+    }
+
+    try {
+      const payload = jwtService.verifyAccessToken(token)
+      req.auth = {
+        userId: payload.sub,
+        roles: payload.roles,
+      }
+    } catch {
+      req.auth = undefined
+    }
+    next()
+  }
+}

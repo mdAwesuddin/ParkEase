@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { ListingStatus, Prisma, type PrismaClient } from '@prisma/client'
 import type { z } from 'zod'
 import { AppError } from '../../utils/AppError.js'
+import { decimalToPaise } from '../bookings/pricing.service.js'
 import type { MediaStorageProvider } from '../media/media.storage.js'
 import { validateUploadedImageBuffer } from '../media/media.upload.js'
 import { PARKING_AMENITY_CATALOG, seedParkingAmenities } from '../parking/amenities.catalog.js'
@@ -368,6 +369,7 @@ export class OwnerListingsService {
       }
 
       if (input.pricing !== undefined) {
+        const previousPricing = await tx.parkingPricing.findMany({ where: { listingId } })
         await tx.parkingPricing.deleteMany({ where: { listingId } })
         if (input.pricing.length > 0) {
           await tx.parkingPricing.createMany({
@@ -383,6 +385,34 @@ export class OwnerListingsService {
               currency: p.currency ?? currencyToUse,
             })),
           })
+
+          // Preserve immutable pricing history whenever an owner changes rates
+          for (const nextRule of input.pricing) {
+            const prevMatch = previousPricing.find(
+              (pr) => (pr.vehicleType ?? null) === (nextRule.vehicleType ?? null),
+            )
+            const prevHourlyPaise = prevMatch ? decimalToPaise(prevMatch.hourlyRate) : null
+            const nextHourlyPaise = decimalToPaise(nextRule.hourlyRate)
+            const prevDailyPaise =
+              prevMatch?.dailyRate != null ? decimalToPaise(prevMatch.dailyRate) : null
+            const nextDailyPaise =
+              nextRule.dailyRate != null ? decimalToPaise(nextRule.dailyRate) : null
+            if (prevHourlyPaise !== nextHourlyPaise || prevDailyPaise !== nextDailyPaise) {
+              await tx.listingPricingHistory.create({
+                data: {
+                  listingId,
+                  vehicleType: nextRule.vehicleType ?? null,
+                  previousHourlyRatePaise: prevHourlyPaise,
+                  newHourlyRatePaise: nextHourlyPaise,
+                  previousDailyRatePaise: prevDailyPaise,
+                  newDailyRatePaise: nextDailyPaise,
+                  changedByUserId: ownerId,
+                  source: 'OWNER_MANUAL',
+                  note: 'Updated via Owner Listing Management.',
+                },
+              })
+            }
+          }
         }
       }
 
