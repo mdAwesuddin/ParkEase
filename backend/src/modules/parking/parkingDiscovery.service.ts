@@ -2,6 +2,7 @@ import { AccountStatus, ListingStatus, Prisma, type PrismaClient } from '@prisma
 import type { z } from 'zod'
 import { AppError } from '../../utils/AppError.js'
 import type { GeocodingProvider, GeocodingResult } from '../geocoding/geocoding.provider.js'
+import type { FeaturedListingService } from '../growth/featuredListing.service.js'
 import { seedParkingAmenities } from './amenities.catalog.js'
 import {
   LISTING_FULL_INCLUDE,
@@ -22,10 +23,20 @@ interface SpatialCandidateRow {
 export class ParkingDiscoveryService {
   private readonly prisma: PrismaClient
   private readonly geocoder: GeocodingProvider
+  private featuredListingService?: FeaturedListingService
 
-  constructor(deps: { prisma: PrismaClient; geocoder: GeocodingProvider }) {
+  constructor(deps: {
+    prisma: PrismaClient
+    geocoder: GeocodingProvider
+    featuredListingService?: FeaturedListingService
+  }) {
     this.prisma = deps.prisma
     this.geocoder = deps.geocoder
+    this.featuredListingService = deps.featuredListingService
+  }
+
+  setFeaturedListingService(service: FeaturedListingService) {
+    this.featuredListingService = service
   }
 
   async listAmenities() {
@@ -241,13 +252,62 @@ export class ParkingDiscoveryService {
     })
 
     const recordMap = new Map(fullRecords.map((rec) => [rec.id, rec]))
-    const orderedListings = orderedIds
+    const featuredMap = this.featuredListingService
+      ? await this.featuredListingService.getActiveFeaturedMapForListings(
+          orderedIds,
+          resolvedDestination?.city ?? query.city ?? null,
+        )
+      : new Map()
+
+    let orderedListings = orderedIds
       .map((id) => {
         const rec = recordMap.get(id)
         if (!rec) return null
-        return serializePublicListing(rec, { distanceMeters: distanceMap.get(id) ?? null })
+        const base = serializePublicListing(rec, { distanceMeters: distanceMap.get(id) ?? null })
+        const sponsor = featuredMap.get(id)
+        return {
+          ...base,
+          sponsorship: sponsor
+            ? {
+                isSponsored: true,
+                badgeLabel: sponsor.badgeLabel,
+                placementType: sponsor.placementType,
+                featuredListingId: sponsor.featuredListingId,
+                boostPriority: sponsor.boostPriority,
+              }
+            : {
+                isSponsored: false,
+                badgeLabel: null,
+                placementType: null,
+                featuredListingId: null,
+                boostPriority: 0,
+              },
+        }
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
+
+    // Promote active sponsored listings to the top ONLY among already-approved & filter-matched results
+    // when using default relevance/nearest sort (never bypassing approval, suspension, vehicle, or filter rules)
+    if (query.sortBy !== 'price_asc' && query.sortBy !== 'price_desc') {
+      orderedListings = [...orderedListings].sort((a, b) => {
+        if (a.sponsorship.isSponsored !== b.sponsorship.isSponsored) {
+          return Number(b.sponsorship.isSponsored) - Number(a.sponsorship.isSponsored)
+        }
+        return (b.sponsorship.boostPriority ?? 0) - (a.sponsorship.boostPriority ?? 0)
+      })
+    }
+
+    // Track anonymous search funnel event for Growth Analytics (fire-and-forget)
+    void this.prisma.customerAcquisitionEvent
+      .create({
+        data: {
+          eventType: 'PARKING_SEARCH',
+          source: 'ORGANIC_SEARCH',
+          city: resolvedDestination?.city ?? query.city ?? null,
+          metadataJson: { totalMatches: total },
+        },
+      })
+      .catch(() => {})
 
     return {
       listings: orderedListings,
@@ -295,6 +355,27 @@ export class ParkingDiscoveryService {
       distanceMeters = rawDist !== null && rawDist !== undefined ? Number(rawDist) : null
     }
 
-    return serializePublicListing(record, { distanceMeters })
+    const serialized = serializePublicListing(record, { distanceMeters })
+    const featuredMap = this.featuredListingService
+      ? await this.featuredListingService.getActiveFeaturedMapForListings([record.id], record.city)
+      : new Map()
+    const sponsor = featuredMap.get(record.id)
+
+    return {
+      ...serialized,
+      sponsorship: sponsor
+        ? {
+            isSponsored: true,
+            badgeLabel: sponsor.badgeLabel,
+            placementType: sponsor.placementType,
+            featuredListingId: sponsor.featuredListingId,
+          }
+        : {
+            isSponsored: false,
+            badgeLabel: null,
+            placementType: null,
+            featuredListingId: null,
+          },
+    }
   }
 }

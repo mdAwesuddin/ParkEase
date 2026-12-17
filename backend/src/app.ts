@@ -17,6 +17,7 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
 import {
   createAIRateLimiter,
   createBookingVerifyRateLimiter,
+  createGrowthRateLimiter,
   createOtpRateLimiters,
   createPaymentRateLimiter,
   createReportRateLimiter,
@@ -66,6 +67,22 @@ import {
   NominatimGeocodingProvider,
   type GeocodingProvider,
 } from './modules/geocoding/geocoding.provider.js'
+import { CampaignService } from './modules/growth/campaign.service.js'
+import { CommissionService } from './modules/growth/commission.service.js'
+import { CouponService } from './modules/growth/coupon.service.js'
+import { FeaturedListingService } from './modules/growth/featuredListing.service.js'
+import { GrowthController } from './modules/growth/growth.controller.js'
+import {
+  createAdminGrowthRouter,
+  createOwnerGrowthRouter,
+  createPublicAndCustomerGrowthRouter,
+} from './modules/growth/growth.routes.js'
+import { GrowthAnalyticsService } from './modules/growth/growthAnalytics.service.js'
+import { LoyaltyService } from './modules/growth/loyalty.service.js'
+import { MonetizationService } from './modules/growth/monetization.service.js'
+import { PromotionService } from './modules/growth/promotion.service.js'
+import { ReferralService } from './modules/growth/referral.service.js'
+import { SubscriptionService } from './modules/growth/subscription.service.js'
 import {
   LocalDiskStorageProvider,
   type MediaStorageProvider,
@@ -128,6 +145,7 @@ export interface CreateAppOptions {
     reportMax?: number
     supportMax?: number
     aiMax?: number
+    growthMax?: number
   }
 }
 
@@ -150,6 +168,16 @@ export interface CreatedAppBundle {
   aiService: AIService
   aiUsageService: AIUsageService
   aiAssistantService: AIAssistantService
+  couponService: CouponService
+  referralService: ReferralService
+  loyaltyService: LoyaltyService
+  subscriptionService: SubscriptionService
+  commissionService: CommissionService
+  promotionService: PromotionService
+  featuredListingService: FeaturedListingService
+  campaignService: CampaignService
+  growthAnalyticsService: GrowthAnalyticsService
+  monetizationService: MonetizationService
 }
 
 export function createAppWithServices(options: CreateAppOptions = {}): CreatedAppBundle {
@@ -364,6 +392,86 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     adminAnalyticsService: aiAdminAnalyticsService,
   })
 
+  // Phase 8 – Growth & Monetization Services
+  const couponService = new CouponService({
+    prisma,
+    audit: auditService,
+    riskService,
+  })
+  const loyaltyService = new LoyaltyService({
+    prisma,
+    audit: auditService,
+    emailService,
+    realtimeService,
+  })
+  const referralService = new ReferralService({
+    prisma,
+    config,
+    loyaltyService,
+    audit: auditService,
+    riskService,
+    emailService,
+    realtimeService,
+  })
+  const subscriptionService = new SubscriptionService({
+    prisma,
+    paymentProvider,
+    audit: auditService,
+    emailService,
+    realtimeService,
+  })
+  const commissionService = new CommissionService({
+    prisma,
+    audit: auditService,
+  })
+  const promotionService = new PromotionService({
+    prisma,
+    audit: auditService,
+  })
+  const featuredListingService = new FeaturedListingService({
+    prisma,
+    paymentProvider,
+    audit: auditService,
+    realtimeService,
+  })
+  const campaignService = new CampaignService({
+    prisma,
+    audit: auditService,
+    emailService,
+    realtimeService,
+  })
+  const growthAnalyticsService = new GrowthAnalyticsService({ prisma })
+  const monetizationService = new MonetizationService({
+    coupons: couponService,
+    promotions: promotionService,
+    loyalty: loyaltyService,
+    referrals: referralService,
+  })
+
+  // Connect Phase 8 monetization hooks into Phase 2–5 services
+  authService.setReferralService(referralService)
+  ownerListingsService.setSubscriptionService(subscriptionService)
+  parkingDiscoveryService.setFeaturedListingService(featuredListingService)
+  bookingService.setMonetizationService(monetizationService)
+  paymentService.setMonetizationService(monetizationService)
+  refundService.setMonetizationService(monetizationService)
+  webhookService.setSubscriptionService(subscriptionService)
+
+  const growthController = new GrowthController({
+    prisma,
+    config,
+    pricingService,
+    couponService,
+    referralService,
+    loyaltyService,
+    subscriptionService,
+    commissionService,
+    promotionService,
+    featuredService: featuredListingService,
+    campaignService,
+    analyticsService: growthAnalyticsService,
+  })
+
   const authenticate = createAuthenticateMiddleware(jwtService)
   const optionalAuthenticate = createOptionalAuthenticateMiddleware(jwtService)
   const authorize = createAuthorizeMiddleware(prisma)
@@ -376,6 +484,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   const reportRateLimiter = createReportRateLimiter(config, options.rateLimits)
   const supportRateLimiter = createSupportRateLimiter(config, options.rateLimits)
   const aiRateLimiter = createAIRateLimiter(config, options.rateLimits)
+  const growthRateLimiter = createGrowthRateLimiter(config, options.rateLimits)
 
   const app = express()
   app.disable('x-powered-by')
@@ -481,6 +590,15 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     }),
   )
   app.use(
+    '/api/v1/owners',
+    createOwnerGrowthRouter({
+      controller: growthController,
+      authenticate,
+      authorize,
+      growthRateLimiter,
+    }),
+  )
+  app.use(
     '/api/v1/owners/parking-listings',
     createOwnerListingsRouter({
       service: ownerListingsService,
@@ -496,6 +614,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     createParkingBookingPublicRouter({
       service: bookingService,
       searchRateLimiter,
+      optionalAuthenticate,
     }),
   )
   app.use(
@@ -614,7 +733,27 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     }),
   )
 
+  // Phase 8 Public & Customer Growth, Monetization, SEO & Notification Preference routes
+  app.use(
+    '/api/v1',
+    createPublicAndCustomerGrowthRouter({
+      controller: growthController,
+      authenticate,
+      optionalAuthenticate,
+      authorize,
+      growthRateLimiter,
+    }),
+  )
+
   // Admin routers
+  app.use(
+    '/api/v1/admin',
+    createAdminGrowthRouter({
+      controller: growthController,
+      authenticate,
+      authorize,
+    }),
+  )
   app.use(
     '/api/v1/admin',
     createAdminAIRouter({
@@ -690,6 +829,16 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     aiService,
     aiUsageService,
     aiAssistantService,
+    couponService,
+    referralService,
+    loyaltyService,
+    subscriptionService,
+    commissionService,
+    promotionService,
+    featuredListingService,
+    campaignService,
+    growthAnalyticsService,
+    monetizationService,
   }
 }
 

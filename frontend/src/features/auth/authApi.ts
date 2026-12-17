@@ -178,6 +178,26 @@ export const authApi = createApi({
     'AdminAIInsights',
     'AdminAIUsage',
     'AdminAISettings',
+    'AvailableCoupons',
+    'AdminCoupons',
+    'MyReferrals',
+    'AdminReferrals',
+    'MyLoyalty',
+    'AdminLoyalty',
+    'SubscriptionPlans',
+    'OwnerSubscription',
+    'AdminSubscriptions',
+    'ScopedCommissions',
+    'OwnerPromotions',
+    'AdminPromotions',
+    'OwnerFeaturedListings',
+    'AdminFeaturedListings',
+    'AdminFeaturedPackages',
+    'AdminCampaigns',
+    'GrowthAnalytics',
+    'OwnerGrowth',
+    'NotificationPreferences',
+    'SeoCities',
   ],
   endpoints: (builder) => ({
     requestPublicOtp: builder.mutation<
@@ -194,7 +214,7 @@ export const authApi = createApi({
 
     verifyPublicOtp: builder.mutation<
       VerifyOtpResponse,
-      { email: string; otp: string; intendedRole: 'CUSTOMER' | 'OWNER' }
+      { email: string; otp: string; intendedRole: 'CUSTOMER' | 'OWNER'; referralCode?: string }
     >({
       query: (body) => ({
         url: '/auth/email/verify-otp',

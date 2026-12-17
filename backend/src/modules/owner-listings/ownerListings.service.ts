@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import { AppError } from '../../utils/AppError.js'
 import { decimalToPaise } from '../bookings/pricing.service.js'
 import type { MediaStorageProvider } from '../media/media.storage.js'
+import type { SubscriptionService } from '../growth/subscription.service.js'
 import { validateUploadedImageBuffer } from '../media/media.upload.js'
 import { PARKING_AMENITY_CATALOG, seedParkingAmenities } from '../parking/amenities.catalog.js'
 import {
@@ -85,6 +86,7 @@ export class OwnerListingsService {
   private readonly storage: MediaStorageProvider
   private readonly maxImageSizeBytes: number
   private readonly maxImagesPerListing: number
+  private subscriptionService?: SubscriptionService
 
   constructor(deps: {
     prisma: PrismaClient
@@ -96,6 +98,10 @@ export class OwnerListingsService {
     this.storage = deps.storage
     this.maxImageSizeBytes = deps.maxImageSizeBytes
     this.maxImagesPerListing = deps.maxImagesPerListing
+  }
+
+  setSubscriptionService(service: SubscriptionService) {
+    this.subscriptionService = service
   }
 
   private assertValidListingId(id: string): void {
@@ -514,6 +520,11 @@ export class OwnerListingsService {
 
   async submitListing(ownerId: string, listingId: string) {
     this.assertValidListingId(listingId)
+
+    // Phase 8: Enforce owner subscription maxActiveListings entitlement (non-destructive)
+    if (this.subscriptionService) {
+      await this.subscriptionService.assertOwnerCanSubmitListing(ownerId, listingId)
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.parkingListing.findFirst({

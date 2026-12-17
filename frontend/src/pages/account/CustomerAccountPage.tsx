@@ -23,6 +23,10 @@ import {
   useUpdateCustomerProfileMutation,
 } from '@/features/auth/authApi'
 import { clearAuth, setActiveRole, setAuthUser } from '@/features/auth/authSlice'
+import {
+  useGetNotificationPreferencesQuery,
+  useUpdateNotificationPreferencesMutation,
+} from '@/features/growth/growthApi'
 
 export function CustomerAccountPage() {
   const navigate = useNavigate()
@@ -35,6 +39,8 @@ export function CustomerAccountPage() {
 
   const [updateCustomerProfile, { isLoading: isSaving }] = useUpdateCustomerProfileMutation()
   const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation()
+  const { data: notifData } = useGetNotificationPreferencesQuery()
+  const [updateNotifPrefs, { isLoading: savingNotif }] = useUpdateNotificationPreferencesMutation()
 
   if (!user) return null
 
@@ -85,6 +91,9 @@ export function CustomerAccountPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/offers">Offers, Referrals &amp; Loyalty</Link>
+            </Button>
             <Button size="sm" asChild>
               <Link to="/bookings">My Bookings &amp; QR Passes</Link>
             </Button>
@@ -214,6 +223,44 @@ export function CustomerAccountPage() {
               <Button variant="ghost" size="sm" asChild className="w-full">
                 <Link to="/">Return to Marketplace Landing Page</Link>
               </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="md:col-span-12">
+            <CardHeader>
+              <CardTitle className="text-base">Promotional &amp; Notification Preferences</CardTitle>
+              <CardDescription>
+                Control optional promotional emails and loyalty reward reminders. Transactional
+                booking &amp; payment receipts are always sent for security.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col sm:flex-row gap-6 text-sm">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={savingNotif}
+                  checked={notifData?.preferences.marketingEmailsEnabled ?? true}
+                  onChange={(e) =>
+                    void updateNotifPrefs({ marketingEmailsEnabled: e.target.checked })
+                  }
+                />
+                <span className="text-slate-700 font-medium">
+                  Receive promotional offer &amp; campaign emails
+                </span>
+              </label>
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={savingNotif}
+                  checked={notifData?.preferences.promotionalAlertsEnabled ?? true}
+                  onChange={(e) =>
+                    void updateNotifPrefs({ promotionalAlertsEnabled: e.target.checked })
+                  }
+                />
+                <span className="text-slate-700 font-medium">
+                  Receive loyalty points &amp; referral reward alerts
+                </span>
+              </label>
             </CardContent>
           </Card>
         </div>

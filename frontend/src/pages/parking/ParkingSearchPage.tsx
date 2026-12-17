@@ -616,13 +616,19 @@ export function ParkingSearchPage() {
                           {item.primaryImageUrl ? (
                             <img
                               src={item.primaryImageUrl}
-                              alt={item.title}
+                              alt={`${item.title} parking in ${item.city}`}
+                              loading="lazy"
                               className="h-full w-full object-cover max-h-[200px]"
                             />
                           ) : (
                             <ImageIcon className="h-8 w-8 text-slate-400" />
                           )}
-                          <div className="absolute top-2.5 left-2.5">
+                          <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
+                            {item.sponsorship?.isSponsored && (
+                              <Badge variant="teal" className="text-[10px] shadow-sm">
+                                {item.sponsorship.badgeLabel || 'Sponsored'}
+                              </Badge>
+                            )}
                             <Badge variant="default">{formatCategoryLabel(item.category)}</Badge>
                           </div>
                         </div>

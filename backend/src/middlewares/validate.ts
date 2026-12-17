@@ -39,3 +39,21 @@ export function validateQuery<T>(schema: ZodType<T, ZodTypeDef, unknown>) {
     next()
   }
 }
+
+export function validateParams<T>(schema: ZodType<T, ZodTypeDef, unknown>) {
+  return function validateParamsMiddleware(req: Request, _res: Response, next: NextFunction): void {
+    const parsed = schema.safeParse(req.params)
+    if (!parsed.success) {
+      const fieldErrors = parsed.error.issues.map((issue) => ({
+        field: issue.path.join('.') || 'params',
+        message: issue.message,
+      }))
+      return next(
+        new AppError(400, 'VALIDATION_ERROR', fieldErrors[0]?.message ?? 'Invalid route parameters.', {
+          issues: fieldErrors,
+        }),
+      )
+    }
+    next()
+  }
+}

@@ -201,5 +201,32 @@ export function createAIRateLimiter(
   })
 }
 
+export function createGrowthRateLimiter(
+  config: AppEnv,
+  overrides: { windowMs?: number; growthMax?: number } = {},
+) {
+  const windowMs = overrides.windowMs ?? config.RATE_LIMIT_WINDOW_MS
+  const growthMax = overrides.growthMax ?? config.RATE_LIMIT_GROWTH_MAX
+
+  return rateLimit({
+    windowMs,
+    limit: growthMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator(req: Request): string {
+      return req.auth?.userId ? `growth-user:${req.auth.userId}` : `growth-ip:${req.ip ?? 'unknown'}`
+    },
+    handler(_req, res) {
+      res.status(429).json({
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many promotional or subscription requests. Please try again shortly.',
+        },
+      })
+    },
+  })
+}
+
 
 

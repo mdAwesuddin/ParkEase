@@ -21,6 +21,7 @@ export const publicVerifyOtpSchema = z.object({
   email: emailSchema,
   otp: otpSchema,
   intendedRole: z.enum(['CUSTOMER', 'OWNER']),
+  referralCode: z.string().trim().min(3).max(32).optional(),
 })
 
 export const adminRequestOtpSchema = z.object({

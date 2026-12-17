@@ -1,0 +1,8 @@
+# Phase 8 Known Limitations & Deferred Scope
+
+1. **Razorpay Subscriptions Live Merchant Verification**: The provider abstraction (`RazorpayPaymentGatewayProvider`), HMAC verification, and webhook pipeline are fully implemented and verified against `FakeRazorpayProvider`. Real Razorpay Test/Live Mode recurring charges require an active Razorpay merchant account with Subscriptions enabled, Dashboard Plan IDs, and a publicly reachable webhook URL.
+2. **In-Memory Rate Limiter Store**: `createGrowthRateLimiter` uses `express-rate-limit`'s default in-memory store for local/single-node development; multi-node Redis rate limiting is deferred to Phase 10 (Production Readiness & Deployment).
+3. **Campaign Audience Notification Batching**: Immediate opt-in campaign email dispatch processes up to 200 active matching users synchronously per transition; high-volume asynchronous email queuing is deferred to Phase 10.
+4. **Client-Side SPA SEO Metadata**: `SeoHead` updates `<title>`, meta tags, canonical links, and JSON-LD dynamically on route navigation, and `GET /api/v1/seo/sitemap.xml` serves live XML; full SSR/prerendering for non-JS crawlers is deferred to production deployment (Phase 10).
+5. **Pre-existing Local Docker Concurrency Flake**: Under heavy local Docker PostgreSQL load, Phase 4's `booking.concurrency.test.ts` can occasionally hit Prisma's 2000ms transaction start timeout during parallel OTP logins; running backend Vitest with `--fileParallelism=false` prevents cross-suite DB lock contention.
+6. **Out-of-Scope Items Preserved**: Production cloud deployment & CI/CD (Phase 10), React Native mobile apps (Phase 11), Smart Infrastructure & IoT (Phase 9), withdrawable customer wallets, and autonomous dynamic pricing remain intentionally excluded.

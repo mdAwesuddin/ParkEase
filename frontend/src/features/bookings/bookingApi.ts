@@ -74,6 +74,9 @@ export const bookingApi = authApi.injectEndpoints({
         startTime: string
         endTime: string
         paymentMode?: PaymentMethodChoice
+        couponCode?: string
+        loyaltyPointsToRedeem?: number
+        promotionCampaignId?: string
       }
     >({
       query: ({ listingId, ...body }) => ({
@@ -98,6 +101,9 @@ export const bookingApi = authApi.injectEndpoints({
         endTime: string
         paymentMode?: PaymentMethodChoice
         idempotencyKey?: string
+        couponCode?: string
+        loyaltyPointsToRedeem?: number
+        promotionCampaignId?: string
       }
     >({
       query: ({ idempotencyKey, ...body }) => ({

@@ -13,6 +13,7 @@ import type { AppEnv } from '../../config/env.js'
 import { AppError } from '../../utils/AppError.js'
 import { normalizeEmail } from '../../utils/emailNormalize.js'
 import type { EmailService } from '../email/email.service.js'
+import type { ReferralService } from '../growth/referral.service.js'
 import type { JwtService } from '../sessions/jwt.service.js'
 import type { SessionMeta, SessionService } from '../sessions/session.service.js'
 import { generateNumericOtp, hashOtp, verifyOtpHash } from './otp.crypto.js'
@@ -83,6 +84,7 @@ export class AuthService {
   private readonly emailService: EmailService
   private readonly jwtService: JwtService
   private readonly sessionService: SessionService
+  private referralService?: ReferralService
 
   constructor(deps: {
     prisma: PrismaClient
@@ -96,6 +98,10 @@ export class AuthService {
     this.emailService = deps.emailService
     this.jwtService = deps.jwtService
     this.sessionService = deps.sessionService
+  }
+
+  setReferralService(service: ReferralService) {
+    this.referralService = service
   }
 
   async requestOtp(params: {
@@ -225,6 +231,7 @@ export class AuthService {
     email: string
     otp: string
     intendedRole: Role
+    referralCode?: string
     sessionMeta?: SessionMeta
   }): Promise<{
     accessToken: string
@@ -407,6 +414,17 @@ export class AuthService {
         })
       }
 
+      if (createdNewUser) {
+        await tx.customerAcquisitionEvent.create({
+          data: {
+            userId: userRecordId,
+            eventType:
+              params.intendedRole === Role.OWNER ? 'OWNER_REGISTERED' : 'CUSTOMER_REGISTERED',
+            source: params.referralCode ? 'REFERRAL' : 'DIRECT',
+          },
+        })
+      }
+
       const hydrated = await tx.user.findUniqueOrThrow({
         where: { id: userRecordId },
         include: {
@@ -419,14 +437,28 @@ export class AuthService {
       return { user: hydrated, isNewUser: createdNewUser }
     })
 
+    // Phase 8: Optional referral attribution for genuine new customer signups
+    if (
+      isNewUser &&
+      params.intendedRole === Role.CUSTOMER &&
+      params.referralCode &&
+      this.referralService
+    ) {
+      await this.referralService.attributeNewCustomerSignup({
+        referredUserId: user.id,
+        referredEmail: user.email,
+        referralCode: params.referralCode,
+      })
+    }
+
     const roleList = user.roles.map((r) => r.role)
-    const { token: accessToken, expiresInSeconds } = this.jwtService.signAccessToken(
-      user.id,
-      roleList,
-    )
     const { rawRefreshToken } = await this.sessionService.createSession(
       user.id,
       params.sessionMeta,
+    )
+    const { token: accessToken, expiresInSeconds } = this.jwtService.signAccessToken(
+      user.id,
+      roleList,
     )
 
     return {

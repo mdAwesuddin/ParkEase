@@ -106,6 +106,12 @@ const envSchema = z
     AI_PERSONALIZATION_ENABLED: booleanEnv.default(true),
     AI_CONVERSATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
     RATE_LIMIT_AI_MAX: z.coerce.number().int().positive().default(40),
+
+    // Phase 8: Growth & Monetization (Subscriptions, Coupons, Referrals, Loyalty, SEO)
+    RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+    RATE_LIMIT_GROWTH_MAX: z.coerce.number().int().positive().default(60),
+    PUBLIC_SITE_URL: z.string().url().default('http://localhost:5173'),
+    GROWTH_SWEEP_INTERVAL_MS: z.coerce.number().int().min(10000).max(3600000).default(300000),
   })
   .superRefine((val, ctx) => {
     if (val.RAZORPAY_ROUTE_ENABLED && !val.PAYMENTS_ENABLED) {

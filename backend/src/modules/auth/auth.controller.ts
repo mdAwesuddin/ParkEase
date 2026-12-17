@@ -52,6 +52,7 @@ export class AuthController {
         email: body.email,
         otp: body.otp,
         intendedRole: body.intendedRole,
+        referralCode: body.referralCode,
         sessionMeta: {
           userAgent: req.get('user-agent'),
           ipAddress: req.ip,

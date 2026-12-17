@@ -107,6 +107,24 @@ model User {
   listingPricingChanges       ListingPricingHistory[]       @relation("PricingHistoryActor")
   ownerAiInsights             AIInsightRecord[]             @relation("AIInsightOwner")
   generatedAiInsights         AIInsightRecord[]             @relation("AIInsightGenerator")
+  // Phase 8 – Growth & Monetization relations
+  couponsCreated              Coupon[]                      @relation("CouponAdmin")
+  couponRedemptions           CouponRedemption[]            @relation("CouponRedemptionCustomer")
+  referralCode                ReferralCode?
+  referralsSent               ReferralTransaction[]         @relation("ReferralReferrer")
+  referralReceived            ReferralTransaction?          @relation("ReferralReferred")
+  loyaltyAccount              LoyaltyAccount?
+  loyaltyTransactions         LoyaltyTransaction[]          @relation("LoyaltyTxCustomer")
+  subscriptionPlansCreated    SubscriptionPlan[]            @relation("SubscriptionPlanAdmin")
+  ownerSubscriptions          OwnerSubscription[]           @relation("OwnerSubscriptionOwner")
+  subscriptionPayments        SubscriptionPayment[]         @relation("SubscriptionPaymentOwner")
+  featuredPackagesCreated     FeaturedListingPackage[]      @relation("FeaturedPackageAdmin")
+  featuredListings            FeaturedListing[]             @relation("FeaturedListingOwner")
+  ownerPromotions             PromotionCampaign[]           @relation("PromotionCampaignOwner")
+  promotionRedemptions        PromotionRedemption[]         @relation("PromotionRedemptionCustomer")
+  growthCampaignsCreated      GrowthCampaign[]              @relation("GrowthCampaignAdmin")
+  commissionOverridesOwned    PlatformCommissionConfig[]    @relation("CommissionOwnerOverride")
+  acquisitionEvents           CustomerAcquisitionEvent[]    @relation("AcquisitionUser")
 
   @@index([email])
   @@index([accountStatus])
@@ -128,12 +146,14 @@ model UserRole {
 }
 
 model CustomerProfile {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @unique @map("user_id") @db.Uuid
-  displayName String?  @map("display_name") @db.VarChar(120)
-  phone       String?  @db.VarChar(32)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id                       String   @id @default(uuid()) @db.Uuid
+  userId                   String   @unique @map("user_id") @db.Uuid
+  displayName              String?  @map("display_name") @db.VarChar(120)
+  phone                    String?  @db.VarChar(32)
+  marketingEmailsEnabled   Boolean  @default(true) @map("marketing_emails_enabled")
+  promotionalAlertsEnabled Boolean  @default(true) @map("promotional_alerts_enabled")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -162,6 +182,8 @@ model OwnerProfile {
   reviewedByUserId           String?                 @map("reviewed_by_user_id") @db.Uuid
   rejectionReason            String?                 @map("rejection_reason") @db.Text
   informationRequestMessage  String?                 @map("information_request_message") @db.Text
+  subscriptionAlertsEnabled  Boolean                 @default(true) @map("subscription_alerts_enabled")
+  campaignEmailsEnabled      Boolean                 @default(true) @map("campaign_emails_enabled")
   createdAt                  DateTime                @default(now()) @map("created_at")
   updatedAt                  DateTime                @updatedAt @map("updated_at")
 
@@ -306,6 +328,9 @@ model ParkingListing {
   demandForecasts         OwnerDemandForecast[]
   pricingRecommendations  PricingRecommendation[]
   pricingHistory          ListingPricingHistory[]
+  // Phase 8 – Growth & Monetization relations
+  featuredListings        FeaturedListing[]
+  commissionOverrides     PlatformCommissionConfig[] @relation("CommissionListingOverride")
 
   @@index([ownerId, status])
   @@index([status, city])
@@ -551,6 +576,11 @@ model Booking {
   disputes              BookingDispute[]
   supportTickets        SupportTicket[]
   reports               MarketplaceReport[]
+  // Phase 8 – Growth & Monetization relations
+  couponRedemption      CouponRedemption?
+  promotionRedemption   PromotionRedemption?
+  referralQualification ReferralTransaction?
+  loyaltyTransactions   LoyaltyTransaction[]
 
   @@index([listingId, vehicleType, status, startTime, endTime])
   @@index([customerId, status, startTime(sort: Desc)])
@@ -898,15 +928,24 @@ model PlatformCommissionConfig {
   effectiveFrom       DateTime        @map("effective_from")
   effectiveUntil      DateTime?       @map("effective_until")
   appliesToPolicy     PaymentPolicy?  @map("applies_to_policy")
+  ownerId             String?         @map("owner_id") @db.Uuid
+  subscriptionPlanId  String?         @map("subscription_plan_id") @db.Uuid
+  listingId           String?         @map("listing_id") @db.Uuid
   configuredByAdminId String?         @map("configured_by_admin_id") @db.Uuid
   notes               String?         @db.Text
   createdAt           DateTime        @default(now()) @map("created_at")
   updatedAt           DateTime        @updatedAt @map("updated_at")
 
-  configuredBy    User?                 @relation("CommissionAdmin", fields: [configuredByAdminId], references: [id], onDelete: SetNull)
-  earningsEntries OwnerEarningsLedger[]
+  configuredBy     User?                 @relation("CommissionAdmin", fields: [configuredByAdminId], references: [id], onDelete: SetNull)
+  owner            User?                 @relation("CommissionOwnerOverride", fields: [ownerId], references: [id], onDelete: Cascade)
+  subscriptionPlan SubscriptionPlan?     @relation("CommissionPlanOverride", fields: [subscriptionPlanId], references: [id], onDelete: SetNull)
+  listing          ParkingListing?       @relation("CommissionListingOverride", fields: [listingId], references: [id], onDelete: Cascade)
+  earningsEntries  OwnerEarningsLedger[]
 
   @@index([isActive, effectiveFrom, effectiveUntil])
+  @@index([ownerId, isActive])
+  @@index([subscriptionPlanId, isActive])
+  @@index([listingId, isActive])
   @@map("platform_commission_configs")
 }
 
@@ -1855,4 +1894,529 @@ model AIInsightRecord {
   @@index([scope, category, createdAt(sort: Desc)])
   @@index([ownerId, createdAt(sort: Desc)])
   @@map("ai_insight_records")
+}
+
+// ============================================================================
+// PHASE 8 – GROWTH & MONETIZATION
+// ============================================================================
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum CouponStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  EXPIRED
+}
+
+enum CouponRestorationPolicy {
+  RESTORE_ON_CANCEL
+  NO_RESTORE
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REVERSED
+  EXPIRED
+  REJECTED_FRAUD
+}
+
+enum LoyaltyTransactionType {
+  EARN
+  REDEEM
+  REVERSE
+  EXPIRE
+  ADMIN_ADJUST
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum SubscriptionPaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum FeaturedPlacementType {
+  SEARCH_TOP
+  AREA_FEATURED
+  SPONSORED_SLOT
+  CATEGORY_FEATURED
+}
+
+enum FeaturedListingStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELLED
+  TERMINATED
+}
+
+enum PromotionCampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  ENDED
+  DISABLED_BY_ADMIN
+}
+
+enum GrowthCampaignType {
+  COUPON
+  REFERRAL
+  LOYALTY
+  FEATURED_LISTING
+  OWNER_PROMOTION
+  RETENTION_EMAIL
+}
+
+enum GrowthCampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+model Coupon {
+  id                            String                  @id @default(uuid()) @db.Uuid
+  code                          String                  @unique @db.VarChar(48)
+  name                          String                  @db.VarChar(160)
+  description                   String?                 @db.Text
+  discountType                  DiscountType            @map("discount_type")
+  discountValue                 Int                     @map("discount_value")
+  minBookingValuePaise          Int                     @default(0) @map("min_booking_value_paise")
+  maxDiscountPaise              Int?                    @map("max_discount_paise")
+  startsAt                      DateTime                @map("starts_at")
+  expiresAt                     DateTime                @map("expires_at")
+  totalRedemptionLimit          Int?                    @map("total_redemption_limit")
+  currentRedemptions            Int                     @default(0) @map("current_redemptions")
+  perCustomerLimit              Int                     @default(1) @map("per_customer_limit")
+  firstBookingOnly              Boolean                 @default(false) @map("first_booking_only")
+  newCustomerOnly               Boolean                 @default(false) @map("new_customer_only")
+  stackable                     Boolean                 @default(false)
+  restorationPolicy             CouponRestorationPolicy @default(RESTORE_ON_CANCEL) @map("restoration_policy")
+  eligibleListingIdsJson        Json                    @default("[]") @map("eligible_listing_ids_json")
+  eligibleOwnerIdsJson          Json                    @default("[]") @map("eligible_owner_ids_json")
+  eligibleVehicleTypesJson      Json                    @default("[]") @map("eligible_vehicle_types_json")
+  eligibleCitiesJson            Json                    @default("[]") @map("eligible_cities_json")
+  eligibleCustomerIdsJson       Json                    @default("[]") @map("eligible_customer_ids_json")
+  applicablePaymentPoliciesJson Json                    @default("[]") @map("applicable_payment_policies_json")
+  validTimeStart                String?                 @map("valid_time_start") @db.VarChar(5)
+  validTimeEnd                  String?                 @map("valid_time_end") @db.VarChar(5)
+  status                        CouponStatus            @default(DRAFT)
+  createdByAdminId              String?                 @map("created_by_admin_id") @db.Uuid
+  createdAt                     DateTime                @default(now()) @map("created_at")
+  updatedAt                     DateTime                @updatedAt @map("updated_at")
+
+  createdByAdmin User?              @relation("CouponAdmin", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  redemptions    CouponRedemption[]
+  growthCampaigns GrowthCampaign[]
+
+  @@index([status, startsAt, expiresAt])
+  @@index([code])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id                   String    @id @default(uuid()) @db.Uuid
+  couponId             String    @map("coupon_id") @db.Uuid
+  bookingId            String    @unique @map("booking_id") @db.Uuid
+  customerId           String    @map("customer_id") @db.Uuid
+  discountAppliedPaise Int       @map("discount_applied_paise")
+  originalAmountPaise  Int       @map("original_amount_paise")
+  finalAmountPaise     Int       @map("final_amount_paise")
+  status               String    @default("APPLIED") @db.VarChar(24)
+  restoredAt           DateTime? @map("restored_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  coupon   Coupon  @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  customer User    @relation("CouponRedemptionCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([couponId, customerId, status])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("coupon_redemptions")
+}
+
+model ReferralProgramConfig {
+  id                        String    @id @default(uuid()) @db.Uuid
+  configKey                 String    @unique @default("default") @map("config_key") @db.VarChar(32)
+  isActive                  Boolean   @default(false) @map("is_active")
+  referrerRewardType        String    @default("LOYALTY_POINTS") @map("referrer_reward_type") @db.VarChar(32)
+  referrerRewardValue       Int       @default(0) @map("referrer_reward_value")
+  referredRewardType        String    @default("LOYALTY_POINTS") @map("referred_reward_type") @db.VarChar(32)
+  referredRewardValue       Int       @default(0) @map("referred_reward_value")
+  minQualifyingBookingPaise Int       @default(0) @map("min_qualifying_booking_paise")
+  qualifyingBookingStatus   String    @default("COMPLETED") @map("qualifying_booking_status") @db.VarChar(24)
+  requirePaidBooking        Boolean   @default(true) @map("require_paid_booking")
+  maxReferralsPerCustomer   Int       @default(20) @map("max_referrals_per_customer")
+  referralExpiryDays        Int       @default(30) @map("referral_expiry_days")
+  rewardExpiryDays          Int       @default(90) @map("reward_expiry_days")
+  startsAt                  DateTime? @map("starts_at")
+  expiresAt                 DateTime? @map("expires_at")
+  updatedByAdminId          String?   @map("updated_by_admin_id") @db.Uuid
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
+
+  @@map("referral_program_config")
+}
+
+model ReferralCode {
+  id             String   @id @default(uuid()) @db.Uuid
+  customerId     String   @unique @map("customer_id") @db.Uuid
+  code           String   @unique @db.VarChar(32)
+  totalSignups   Int      @default(0) @map("total_signups")
+  totalQualified Int      @default(0) @map("total_qualified")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  customer     User                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  transactions ReferralTransaction[]
+
+  @@index([code])
+  @@map("referral_codes")
+}
+
+model ReferralTransaction {
+  id                  String         @id @default(uuid()) @db.Uuid
+  referralCodeId      String         @map("referral_code_id") @db.Uuid
+  referrerUserId      String         @map("referrer_user_id") @db.Uuid
+  referredUserId      String         @unique @map("referred_user_id") @db.Uuid
+  qualifyingBookingId String?        @unique @map("qualifying_booking_id") @db.Uuid
+  status              ReferralStatus @default(PENDING)
+  referrerRewardValue Int            @default(0) @map("referrer_reward_value")
+  referredRewardValue Int            @default(0) @map("referred_reward_value")
+  rewardUnit          String         @default("POINTS") @map("reward_unit") @db.VarChar(24)
+  fraudFlagReason     String?        @map("fraud_flag_reason") @db.Text
+  qualifiedAt         DateTime?      @map("qualified_at")
+  rewardedAt          DateTime?      @map("rewarded_at")
+  reversedAt          DateTime?      @map("reversed_at")
+  expiresAt           DateTime?      @map("expires_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  referralCode      ReferralCode         @relation(fields: [referralCodeId], references: [id], onDelete: Restrict)
+  referrer          User                 @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Restrict)
+  referred          User                 @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Restrict)
+  qualifyingBooking Booking?             @relation(fields: [qualifyingBookingId], references: [id], onDelete: SetNull)
+  loyaltyTxs        LoyaltyTransaction[]
+
+  @@index([referrerUserId, status, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("referral_transactions")
+}
+
+model LoyaltyProgramConfig {
+  id                        String   @id @default(uuid()) @db.Uuid
+  configKey                 String   @unique @default("default") @map("config_key") @db.VarChar(32)
+  isActive                  Boolean  @default(false) @map("is_active")
+  pointsPer100Inr           Int      @default(0) @map("points_per_100_inr")
+  earnBasis                 String   @default("DISCOUNTED_AMOUNT") @map("earn_basis") @db.VarChar(32)
+  pointRedemptionValuePaise Int      @default(0) @map("point_redemption_value_paise")
+  minPointsToRedeem         Int      @default(100) @map("min_points_to_redeem")
+  maxRedemptionPctBps       Int      @default(2000) @map("max_redemption_pct_bps")
+  pointsExpiryDays          Int      @default(180) @map("points_expiry_days")
+  tiersJson                 Json     @default("[]") @map("tiers_json")
+  updatedByAdminId          String?  @map("updated_by_admin_id") @db.Uuid
+  createdAt                 DateTime @default(now()) @map("created_at")
+  updatedAt                 DateTime @updatedAt @map("updated_at")
+
+  @@map("loyalty_program_config")
+}
+
+model LoyaltyAccount {
+  id                     String   @id @default(uuid()) @db.Uuid
+  customerId             String   @unique @map("customer_id") @db.Uuid
+  pointsBalance          Int      @default(0) @map("points_balance")
+  lifetimeEarnedPoints   Int      @default(0) @map("lifetime_earned_points")
+  lifetimeRedeemedPoints Int      @default(0) @map("lifetime_redeemed_points")
+  currentTier            String   @default("Member") @map("current_tier") @db.VarChar(48)
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  customer     User                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  transactions LoyaltyTransaction[]
+
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyTransaction {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  accountId             String                 @map("account_id") @db.Uuid
+  customerId            String                 @map("customer_id") @db.Uuid
+  bookingId             String?                @map("booking_id") @db.Uuid
+  referralTransactionId String?                @map("referral_transaction_id") @db.Uuid
+  type                  LoyaltyTransactionType
+  pointsDelta           Int                    @map("points_delta")
+  balanceAfter          Int                    @map("balance_after")
+  idempotencyKey        String                 @unique @map("idempotency_key") @db.VarChar(128)
+  description           String                 @db.VarChar(300)
+  expiresAt             DateTime?              @map("expires_at")
+  expiredProcessed      Boolean                @default(false) @map("expired_processed")
+  createdAt             DateTime               @default(now()) @map("created_at")
+
+  account             LoyaltyAccount       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  customer            User                 @relation("LoyaltyTxCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  booking             Booking?             @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  referralTransaction ReferralTransaction? @relation(fields: [referralTransactionId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([bookingId, type])
+  @@index([type, expiredProcessed, expiresAt])
+  @@map("loyalty_transactions")
+}
+
+model SubscriptionPlan {
+  id                    String    @id @default(uuid()) @db.Uuid
+  code                  String    @unique @db.VarChar(48)
+  name                  String    @db.VarChar(120)
+  description           String?   @db.Text
+  monthlyPricePaise     Int       @map("monthly_price_paise")
+  annualPricePaise      Int       @map("annual_price_paise")
+  currency              String    @default("INR") @db.VarChar(3)
+  trialDays             Int       @default(0) @map("trial_days")
+  gracePeriodDays       Int       @default(7) @map("grace_period_days")
+  maxActiveListings     Int?      @map("max_active_listings")
+  analyticsAccess       Boolean   @default(true) @map("analytics_access")
+  advancedAiInsights    Boolean   @default(false) @map("advanced_ai_insights")
+  promotionsAllowed     Boolean   @default(false) @map("promotions_allowed")
+  maxActivePromotions   Int       @default(0) @map("max_active_promotions")
+  featuredListingSlots  Int       @default(0) @map("featured_listing_slots")
+  commissionOverrideBps Int?      @map("commission_override_bps")
+  razorpayMonthlyPlanId String?   @map("razorpay_monthly_plan_id") @db.VarChar(80)
+  razorpayAnnualPlanId  String?   @map("razorpay_annual_plan_id") @db.VarChar(80)
+  isActive              Boolean   @default(false) @map("is_active")
+  effectiveFrom         DateTime  @default(now()) @map("effective_from")
+  effectiveUntil        DateTime? @map("effective_until")
+  createdByAdminId      String?   @map("created_by_admin_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  createdByAdmin    User?                      @relation("SubscriptionPlanAdmin", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  subscriptions     OwnerSubscription[]
+  commissionConfigs PlatformCommissionConfig[] @relation("CommissionPlanOverride")
+
+  @@index([isActive, effectiveFrom])
+  @@map("subscription_plans")
+}
+
+model OwnerSubscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  ownerId                String             @map("owner_id") @db.Uuid
+  planId                 String             @map("plan_id") @db.Uuid
+  billingInterval        BillingInterval    @default(MONTHLY) @map("billing_interval")
+  status                 SubscriptionStatus @default(TRIALING)
+  razorpaySubscriptionId String?            @unique @map("razorpay_subscription_id") @db.VarChar(80)
+  razorpayCustomerId     String?            @map("razorpay_customer_id") @db.VarChar(80)
+  currentPeriodStart     DateTime           @map("current_period_start")
+  currentPeriodEnd       DateTime           @map("current_period_end")
+  trialEndsAt            DateTime?          @map("trial_ends_at")
+  gracePeriodEndsAt      DateTime?          @map("grace_period_ends_at")
+  cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
+  cancelledAt            DateTime?          @map("cancelled_at")
+  cancellationReason     String?            @map("cancellation_reason") @db.Text
+  planSnapshotJson       Json               @map("plan_snapshot_json")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+
+  owner    User                  @relation("OwnerSubscriptionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  plan     SubscriptionPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments SubscriptionPayment[]
+
+  @@index([ownerId, status, createdAt(sort: Desc)])
+  @@index([status, currentPeriodEnd])
+  @@map("owner_subscriptions")
+}
+
+model SubscriptionPayment {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  subscriptionId     String                    @map("subscription_id") @db.Uuid
+  ownerId            String                    @map("owner_id") @db.Uuid
+  billingPeriodStart DateTime                  @map("billing_period_start")
+  billingPeriodEnd   DateTime                  @map("billing_period_end")
+  amountPaise        Int                       @map("amount_paise")
+  currency           String                    @default("INR") @db.VarChar(3)
+  status             SubscriptionPaymentStatus @default(CREATED)
+  razorpayOrderId    String?                   @unique @map("razorpay_order_id") @db.VarChar(80)
+  razorpayPaymentId  String?                   @unique @map("razorpay_payment_id") @db.VarChar(80)
+  razorpayInvoiceId  String?                   @unique @map("razorpay_invoice_id") @db.VarChar(80)
+  signatureVerified  Boolean                   @default(false) @map("signature_verified")
+  invoiceReference   String                    @unique @map("invoice_reference") @db.VarChar(48)
+  failureReason      String?                   @map("failure_reason") @db.Text
+  paidAt             DateTime?                 @map("paid_at")
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+
+  subscription OwnerSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  owner        User              @relation("SubscriptionPaymentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([subscriptionId, createdAt(sort: Desc)])
+  @@map("subscription_payments")
+}
+
+model FeaturedListingPackage {
+  id               String                @id @default(uuid()) @db.Uuid
+  code             String                @unique @db.VarChar(48)
+  name             String                @db.VarChar(140)
+  description      String?               @db.Text
+  placementType    FeaturedPlacementType @map("placement_type")
+  durationDays     Int                   @map("duration_days")
+  pricePaise       Int                   @map("price_paise")
+  currency         String                @default("INR") @db.VarChar(3)
+  boostPriority    Int                   @default(10) @map("boost_priority")
+  isActive         Boolean               @default(false) @map("is_active")
+  createdByAdminId String?               @map("created_by_admin_id") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+
+  createdByAdmin   User?             @relation("FeaturedPackageAdmin", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  featuredListings FeaturedListing[]
+
+  @@index([isActive, placementType])
+  @@map("featured_listing_packages")
+}
+
+model FeaturedListing {
+  id                            String                @id @default(uuid()) @db.Uuid
+  listingId                     String                @map("listing_id") @db.Uuid
+  ownerId                       String                @map("owner_id") @db.Uuid
+  packageId                     String                @map("package_id") @db.Uuid
+  placementType                 FeaturedPlacementType @map("placement_type")
+  status                        FeaturedListingStatus @default(PENDING_PAYMENT)
+  targetCity                    String?               @map("target_city") @db.VarChar(120)
+  startsAt                      DateTime              @map("starts_at")
+  endsAt                        DateTime              @map("ends_at")
+  amountPaise                   Int                   @map("amount_paise")
+  currency                      String                @default("INR") @db.VarChar(3)
+  fundedBySubscriptionEntitlement Boolean             @default(false) @map("funded_by_subscription_entitlement")
+  razorpayOrderId               String?               @unique @map("razorpay_order_id") @db.VarChar(80)
+  razorpayPaymentId             String?               @unique @map("razorpay_payment_id") @db.VarChar(80)
+  impressionsCount              Int                   @default(0) @map("impressions_count")
+  clicksCount                   Int                   @default(0) @map("clicks_count")
+  pausedReason                  String?               @map("paused_reason") @db.Text
+  createdAt                     DateTime              @default(now()) @map("created_at")
+  updatedAt                     DateTime              @updatedAt @map("updated_at")
+
+  listing ParkingListing         @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  owner   User                   @relation("FeaturedListingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  pkg     FeaturedListingPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+
+  @@index([status, startsAt, endsAt])
+  @@index([listingId, status])
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@map("featured_listings")
+}
+
+model PromotionCampaign {
+  id                        String                  @id @default(uuid()) @db.Uuid
+  ownerId                   String                  @map("owner_id") @db.Uuid
+  name                      String                  @db.VarChar(160)
+  description               String?                 @db.Text
+  eligibleListingIdsJson    Json                    @default("[]") @map("eligible_listing_ids_json")
+  discountType              DiscountType            @map("discount_type")
+  discountValue             Int                     @map("discount_value")
+  minBookingDurationMinutes Int                     @default(60) @map("min_booking_duration_minutes")
+  maxDiscountPaise          Int?                    @map("max_discount_paise")
+  applicableVehicleTypesJson Json                   @default("[]") @map("applicable_vehicle_types_json")
+  startsAt                  DateTime                @map("starts_at")
+  endsAt                    DateTime                @map("ends_at")
+  usageLimit                Int?                    @map("usage_limit")
+  currentUsage              Int                     @default(0) @map("current_usage")
+  budgetCapPaise            Int?                    @map("budget_cap_paise")
+  budgetSpentPaise          Int                     @default(0) @map("budget_spent_paise")
+  stackableWithCoupons      Boolean                 @default(false) @map("stackable_with_coupons")
+  status                    PromotionCampaignStatus @default(DRAFT)
+  adminDisabledReason       String?                 @map("admin_disabled_reason") @db.Text
+  createdAt                 DateTime                @default(now()) @map("created_at")
+  updatedAt                 DateTime                @updatedAt @map("updated_at")
+
+  owner       User                  @relation("PromotionCampaignOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  redemptions PromotionRedemption[]
+
+  @@index([ownerId, status, startsAt, endsAt])
+  @@index([status, startsAt, endsAt])
+  @@map("promotion_campaigns")
+}
+
+model PromotionRedemption {
+  id                   String   @id @default(uuid()) @db.Uuid
+  campaignId           String   @map("campaign_id") @db.Uuid
+  bookingId            String   @unique @map("booking_id") @db.Uuid
+  customerId           String   @map("customer_id") @db.Uuid
+  discountAppliedPaise Int      @map("discount_applied_paise")
+  status               String   @default("APPLIED") @db.VarChar(24)
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  campaign PromotionCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  booking  Booking           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  customer User              @relation("PromotionRedemptionCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId, createdAt(sort: Desc)])
+  @@map("promotion_redemptions")
+}
+
+model GrowthCampaign {
+  id               String               @id @default(uuid()) @db.Uuid
+  name             String               @db.VarChar(160)
+  description      String?              @db.Text
+  campaignType     GrowthCampaignType   @map("campaign_type")
+  status           GrowthCampaignStatus @default(DRAFT)
+  startsAt         DateTime             @map("starts_at")
+  endsAt           DateTime             @map("ends_at")
+  budgetCapPaise   Int                  @default(0) @map("budget_cap_paise")
+  budgetSpentPaise Int                  @default(0) @map("budget_spent_paise")
+  targetAudienceJson Json               @default("{}") @map("target_audience_json")
+  linkedCouponId   String?              @map("linked_coupon_id") @db.Uuid
+  linkedConfigJson Json?                @map("linked_config_json")
+  impressionsCount Int                  @default(0) @map("impressions_count")
+  redemptionsCount Int                  @default(0) @map("redemptions_count")
+  createdByAdminId String?              @map("created_by_admin_id") @db.Uuid
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  linkedCoupon   Coupon? @relation(fields: [linkedCouponId], references: [id], onDelete: SetNull)
+  createdByAdmin User?   @relation("GrowthCampaignAdmin", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([status, campaignType, startsAt, endsAt])
+  @@map("growth_campaigns")
+}
+
+model CustomerAcquisitionEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(48)
+  source       String   @default("DIRECT") @db.VarChar(48)
+  city         String?  @db.VarChar(120)
+  metadataJson Json?    @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User? @relation("AcquisitionUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([eventType, createdAt(sort: Desc)])
+  @@index([source, createdAt(sort: Desc)])
+  @@index([city, createdAt(sort: Desc)])
+  @@map("customer_acquisition_events")
 }

@@ -67,6 +67,36 @@ export function createRazorpayWebhookRouter(deps: {
     },
   )
 
+  // Phase 8 Razorpay Subscriptions Webhook (reuses raw-body HMAC + idempotent DB inbox)
+  router.post(
+    '/razorpay/subscription-webhook',
+    express.raw({ type: 'application/json', limit: '256kb' }),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const rawBody = Buffer.isBuffer(req.body)
+          ? req.body
+          : Buffer.from(typeof req.body === 'string' ? req.body : '', 'utf8')
+
+        const signatureHeader = req.header('x-razorpay-signature')
+        const eventIdHeader = req.header('x-razorpay-event-id')
+
+        const result = await deps.webhookService.receiveRazorpayWebhook({
+          rawBody,
+          signatureHeader,
+          eventIdHeader,
+          useSubscriptionSecret: true,
+        })
+
+        res.status(200).json({
+          success: true,
+          data: result,
+        })
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
   return router
 }
 

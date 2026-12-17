@@ -18,6 +18,7 @@ import type { EmailService } from '../email/email.service.js'
 import { isUuid } from '../parking/parking.validators.js'
 import type { RealtimeService } from '../realtime/socket.service.js'
 import type { OwnerEarningsAndRouteService } from './earnings.service.js'
+import type { MonetizationService } from '../growth/monetization.service.js'
 import { createRefundSchema, refundsListQuerySchema } from './payment.validators.js'
 
 type CreateRefundInput = z.infer<typeof createRefundSchema>
@@ -39,6 +40,7 @@ export class RefundService {
   private readonly earningsService: OwnerEarningsAndRouteService
   private readonly emailService: EmailService
   private readonly realtimeService: RealtimeService
+  private monetizationService?: MonetizationService
 
   constructor(deps: {
     prisma: PrismaClient
@@ -54,6 +56,10 @@ export class RefundService {
     this.earningsService = deps.earningsService
     this.emailService = deps.emailService
     this.realtimeService = deps.realtimeService
+  }
+
+  setMonetizationService(service: MonetizationService) {
+    this.monetizationService = service
   }
 
   /**
@@ -553,6 +559,7 @@ export class RefundService {
           changed: true,
           booking: existing.paymentRecord.booking,
           nextStatus: RefundStatus.PROCESSED,
+          isFullRefund,
         }
       }
 
@@ -621,6 +628,12 @@ export class RefundService {
     }
 
     const { refund, booking, nextStatus } = result
+    if (nextStatus === RefundStatus.PROCESSED && this.monetizationService) {
+      await this.monetizationService.handleBookingRefunded(
+        refund.bookingId,
+        Boolean('isFullRefund' in result && result.isFullRefund),
+      )
+    }
     this.realtimeService.emitPaymentEvent({
       event: 'payment.refunded',
       customerId: booking.customerId,

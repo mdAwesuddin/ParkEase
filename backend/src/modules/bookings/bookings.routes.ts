@@ -21,6 +21,7 @@ import {
 export function createParkingBookingPublicRouter(deps: {
   service: BookingService
   searchRateLimiter: RequestHandler
+  optionalAuthenticate?: RequestHandler
 }): Router {
   const router = Router()
 
@@ -47,6 +48,7 @@ export function createParkingBookingPublicRouter(deps: {
   router.post(
     '/:listingId/quote',
     deps.searchRateLimiter,
+    ...(deps.optionalAuthenticate ? [deps.optionalAuthenticate] : []),
     validateBody(quoteRequestSchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
@@ -54,6 +56,7 @@ export function createParkingBookingPublicRouter(deps: {
         const result = await deps.service.getBookingQuote(
           String(req.params.listingId ?? ''),
           body,
+          req.auth?.userId ?? null,
         )
         res.status(200).json({ success: true, data: result })
       } catch (error) {

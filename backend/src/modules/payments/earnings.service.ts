@@ -71,20 +71,70 @@ export class OwnerEarningsAndRouteService {
   }
 
   /**
-   * Resolves the currently active commission rule (if any).
+   * Resolves the currently active commission rule (if any) with Phase 8 scoped precedence:
+   * 1) Listing-specific override
+   * 2) Owner-specific override
+   * 3) Active Owner Subscription Plan override
+   * 4) Global platform rule
    * Returns null when no authorized commission config is active (0% applied; never invents a rate).
    */
   async getActiveCommissionRule(
     tx: Prisma.TransactionClient | PrismaClient,
     policy: PaymentPolicy,
     at: Date = new Date(),
+    scope?: { ownerId?: string; listingId?: string },
   ) {
+    const baseWhere: Prisma.PlatformCommissionConfigWhereInput = {
+      isActive: true,
+      effectiveFrom: { lte: at },
+      OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: at } }],
+      AND: [{ OR: [{ appliesToPolicy: null }, { appliesToPolicy: policy }] }],
+    }
+
+    if (scope?.listingId) {
+      const listingRule = await tx.platformCommissionConfig.findFirst({
+        where: { ...baseWhere, listingId: scope.listingId },
+        orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+      })
+      if (listingRule) return listingRule
+    }
+
+    if (scope?.ownerId) {
+      const ownerRule = await tx.platformCommissionConfig.findFirst({
+        where: { ...baseWhere, ownerId: scope.ownerId, listingId: null },
+        orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+      })
+      if (ownerRule) return ownerRule
+
+      // Check owner's active subscription plan override
+      const activeSub = await tx.ownerSubscription.findFirst({
+        where: {
+          ownerId: scope.ownerId,
+          status: { in: ['ACTIVE', 'TRIALING'] },
+        },
+        select: { planId: true },
+        orderBy: { createdAt: 'desc' },
+      })
+      if (activeSub) {
+        const planRule = await tx.platformCommissionConfig.findFirst({
+          where: {
+            ...baseWhere,
+            subscriptionPlanId: activeSub.planId,
+            ownerId: null,
+            listingId: null,
+          },
+          orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+        })
+        if (planRule) return planRule
+      }
+    }
+
     return tx.platformCommissionConfig.findFirst({
       where: {
-        isActive: true,
-        effectiveFrom: { lte: at },
-        OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: at } }],
-        AND: [{ OR: [{ appliesToPolicy: null }, { appliesToPolicy: policy }] }],
+        ...baseWhere,
+        ownerId: null,
+        subscriptionPlanId: null,
+        listingId: null,
       },
       orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
     })
@@ -117,7 +167,14 @@ export class OwnerEarningsAndRouteService {
     }
 
     const now = params.now ?? new Date()
-    const rule = await this.getActiveCommissionRule(tx, params.policy, now)
+    const bookingRef = await tx.booking.findUnique({
+      where: { id: params.bookingId },
+      select: { listingId: true },
+    })
+    const rule = await this.getActiveCommissionRule(tx, params.policy, now, {
+      ownerId: params.ownerId,
+      listingId: bookingRef?.listingId,
+    })
     const { commissionAmountPaise, commissionLabel } = calculateCommissionPaise({
       grossAmountPaise: params.grossAmountPaise,
       baseAmountPaise: params.baseAmountPaise,

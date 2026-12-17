@@ -36,6 +36,7 @@ import {
   verifyCheckoutSchema,
 } from './payment.validators.js'
 import type { RefundService } from './refund.service.js'
+import type { MonetizationService } from '../growth/monetization.service.js'
 
 type VerifyCheckoutInput = z.infer<typeof verifyCheckoutSchema>
 type CustomerPaymentsQuery = z.infer<typeof customerPaymentsQuerySchema>
@@ -57,6 +58,7 @@ export class PaymentService {
   private readonly refundService: RefundService
   private readonly emailService: EmailService
   private readonly realtimeService: RealtimeService
+  private monetizationService?: MonetizationService
 
   constructor(deps: {
     prisma: PrismaClient
@@ -78,6 +80,10 @@ export class PaymentService {
     this.refundService = deps.refundService
     this.emailService = deps.emailService
     this.realtimeService = deps.realtimeService
+  }
+
+  setMonetizationService(service: MonetizationService) {
+    this.monetizationService = service
   }
 
   /**
@@ -1482,6 +1488,10 @@ export class PaymentService {
         details: baseEmailDetails,
       }),
     ])
+
+    if (this.monetizationService) {
+      await this.monetizationService.handleBookingCompletedOrPaid(rec.bookingId)
+    }
 
     return { ...txResult, exceptionRefundInitiated: false }
   }

@@ -21,6 +21,7 @@ import type { BookingEmailDetails } from '../email/email.templates.js'
 import { isUuid } from '../parking/parking.validators.js'
 import type { OwnerEarningsAndRouteService } from '../payments/earnings.service.js'
 import type { RefundService } from '../payments/refund.service.js'
+import type { MonetizationService } from '../growth/monetization.service.js'
 import type { RealtimeService } from '../realtime/socket.service.js'
 import { AvailabilityService } from './availability.service.js'
 import {
@@ -65,6 +66,9 @@ function hashIdempotencyRequest(input: {
   startTime: Date
   endTime: Date
   paymentMode?: string
+  couponCode?: string
+  loyaltyPointsToRedeem?: number
+  promotionCampaignId?: string
 }): string {
   return crypto
     .createHash('sha256')
@@ -76,6 +80,9 @@ function hashIdempotencyRequest(input: {
         startTime: input.startTime.toISOString(),
         endTime: input.endTime.toISOString(),
         paymentMode: input.paymentMode ?? null,
+        couponCode: input.couponCode?.trim().toUpperCase() ?? null,
+        loyaltyPointsToRedeem: input.loyaltyPointsToRedeem ?? 0,
+        promotionCampaignId: input.promotionCampaignId ?? null,
       }),
     )
     .digest('hex')
@@ -109,6 +116,7 @@ export class BookingService {
   private readonly realtimeService: RealtimeService
   private readonly refundService?: RefundService
   private readonly earningsService?: OwnerEarningsAndRouteService
+  private monetizationService?: MonetizationService
 
   constructor(deps: {
     prisma: PrismaClient
@@ -121,6 +129,7 @@ export class BookingService {
     realtimeService: RealtimeService
     refundService?: RefundService
     earningsService?: OwnerEarningsAndRouteService
+    monetizationService?: MonetizationService
   }) {
     this.prisma = deps.prisma
     this.config = deps.config
@@ -132,6 +141,11 @@ export class BookingService {
     this.realtimeService = deps.realtimeService
     this.refundService = deps.refundService
     this.earningsService = deps.earningsService
+    this.monetizationService = deps.monetizationService
+  }
+
+  setMonetizationService(service: MonetizationService) {
+    this.monetizationService = service
   }
 
   async checkAvailability(params: {
@@ -143,12 +157,16 @@ export class BookingService {
     return this.availability.checkPublicAvailability(params)
   }
 
-  async getBookingQuote(listingId: string, input: QuoteRequestInput) {
+  async getBookingQuote(
+    listingId: string,
+    input: QuoteRequestInput,
+    customerId?: string | null,
+  ) {
     if (!isUuid(listingId)) {
       throw new AppError(404, 'NOT_FOUND', 'Parking listing not found.')
     }
 
-    this.availability.validateTimeWindow(input.startTime, input.endTime)
+    const durationMinutes = this.availability.validateTimeWindow(input.startTime, input.endTime)
 
     const listing = await this.prisma.parkingListing.findUnique({
       where: { id: listingId },
@@ -183,7 +201,7 @@ export class BookingService {
       endTime: input.endTime,
     })
 
-    const quote = this.pricing.calculateQuote({
+    const baseQuote = this.pricing.calculateQuote({
       pricingRules: listing.pricing,
       policy: {
         currency: listing.currency,
@@ -198,6 +216,71 @@ export class BookingService {
       endTime: input.endTime,
       requestedPaymentMode: input.paymentMode,
     })
+
+    let discountPaise = 0
+    let discountBreakdown: Array<{
+      source: 'COUPON' | 'OWNER_PROMOTION' | 'LOYALTY_POINTS'
+      label: string
+      discountPaise: number
+      code?: string
+      points?: number
+    }> = []
+
+    if (this.monetizationService) {
+      const subtotal = baseQuote.baseAmountPaise + baseQuote.additionalChargesPaise
+      if (customerId) {
+        const evalResult = await this.monetizationService.evaluateBookingDiscounts({
+          customerId,
+          listingId: listing.id,
+          ownerId: listing.ownerId,
+          city: listing.city,
+          vehicleType: input.vehicleType,
+          paymentPolicy: listing.paymentPolicy,
+          durationMinutes,
+          baseSubtotalPaise: subtotal,
+          bookingStartTime: input.startTime,
+          couponCode: input.couponCode,
+          loyaltyPointsToRedeem: input.loyaltyPointsToRedeem,
+          promotionCampaignId: input.promotionCampaignId,
+        })
+        discountPaise = evalResult.totalDiscountPaise
+        discountBreakdown = evalResult.breakdown
+      } else if (!input.couponCode && !input.loyaltyPointsToRedeem) {
+        // Public anonymous quote can still preview automatic active owner promotions
+        const bestPromo = await this.monetizationService.promotions.findBestEligiblePromotion({
+          listingId: listing.id,
+          ownerId: listing.ownerId,
+          vehicleType: input.vehicleType,
+          durationMinutes,
+          bookingAmountPaise: subtotal,
+          promotionCampaignId: input.promotionCampaignId,
+        })
+        if (bestPromo) {
+          discountPaise = bestPromo.discountPaise
+          discountBreakdown = [
+            {
+              source: 'OWNER_PROMOTION',
+              label: bestPromo.name,
+              discountPaise: bestPromo.discountPaise,
+            },
+          ]
+        }
+      }
+    }
+
+    const totalAmountPaise = Math.max(
+      0,
+      baseQuote.baseAmountPaise + baseQuote.additionalChargesPaise - discountPaise,
+    )
+    const isUpfront = baseQuote.selectedPaymentMode === PaymentMethodChoice.UPFRONT
+    const quote = {
+      ...baseQuote,
+      discountPaise,
+      totalAmountPaise,
+      amountPayableNowPaise: isUpfront ? totalAmountPaise : 0,
+      amountPayableLaterPaise: isUpfront ? 0 : totalAmountPaise,
+      discountBreakdown,
+    }
 
     return {
       availability: avail,
@@ -227,6 +310,9 @@ export class BookingService {
       startTime: input.startTime,
       endTime: input.endTime,
       paymentMode: input.paymentMode,
+      couponCode: input.couponCode,
+      loyaltyPointsToRedeem: input.loyaltyPointsToRedeem,
+      promotionCampaignId: input.promotionCampaignId,
     })
 
     // Fast-path idempotency replay check before acquiring row locks
@@ -326,7 +412,7 @@ export class BookingService {
       })
 
       // Authoritative backend price calculation (never trusts frontend prices)
-      const quote = this.pricing.calculateQuote({
+      const baseQuote = this.pricing.calculateQuote({
         pricingRules: listing.pricing,
         policy: {
           currency: listing.currency,
@@ -342,6 +428,40 @@ export class BookingService {
         requestedPaymentMode: input.paymentMode,
       })
 
+      // Pre-evaluate authoritative Phase 8 discounts inside tx before creating booking row
+      const preSubtotal = baseQuote.baseAmountPaise + baseQuote.additionalChargesPaise
+      const previewDiscounts = this.monetizationService
+        ? await this.monetizationService.evaluateBookingDiscounts(
+            {
+              customerId,
+              listingId: listing.id,
+              ownerId: listing.ownerId,
+              city: listing.city,
+              vehicleType: input.vehicleType,
+              paymentPolicy: listing.paymentPolicy,
+              durationMinutes,
+              baseSubtotalPaise: preSubtotal,
+              bookingStartTime: input.startTime,
+              couponCode: input.couponCode,
+              loyaltyPointsToRedeem: input.loyaltyPointsToRedeem,
+              promotionCampaignId: input.promotionCampaignId,
+            },
+            tx,
+          )
+        : null
+
+      const discountPaise = previewDiscounts?.totalDiscountPaise ?? 0
+      const finalTotalPaise = Math.max(0, preSubtotal - discountPaise)
+      const isUpfrontBase = baseQuote.selectedPaymentMode === PaymentMethodChoice.UPFRONT
+      const quote = {
+        ...baseQuote,
+        discountPaise,
+        totalAmountPaise: finalTotalPaise,
+        amountPayableNowPaise: isUpfrontBase ? finalTotalPaise : 0,
+        amountPayableLaterPaise: isUpfrontBase ? 0 : finalTotalPaise,
+        discountBreakdown: previewDiscounts?.breakdown ?? [],
+      }
+
       const bookingReference = generateBookingReference()
       const paymentInit = await this.paymentProvider.initiateBookingPayment({
         bookingReference,
@@ -350,10 +470,14 @@ export class BookingService {
         paymentMode: quote.selectedPaymentMode,
       })
 
-      const isUpfront = quote.selectedPaymentMode === PaymentMethodChoice.UPFRONT
+      const isUpfront = isUpfrontBase && quote.totalAmountPaise > 0
+      const isFullyDiscountedUpfront = isUpfrontBase && quote.totalAmountPaise === 0
       const initialBookingStatus = isUpfront
         ? BookingStatus.PENDING_PAYMENT
         : BookingStatus.CONFIRMED
+      const initialPaymentStatus = isFullyDiscountedUpfront
+        ? PaymentStatus.PAID
+        : paymentInit.paymentStatus
 
       const created = await tx.booking.create({
         data: {
@@ -369,7 +493,7 @@ export class BookingService {
           status: initialBookingStatus,
           paymentPolicy: listing.paymentPolicy,
           selectedPaymentMode: quote.selectedPaymentMode,
-          paymentStatus: paymentInit.paymentStatus,
+          paymentStatus: initialPaymentStatus,
           currency: quote.currency,
           baseAmountPaise: quote.baseAmountPaise,
           additionalChargesPaise: quote.additionalChargesPaise,
@@ -381,6 +505,25 @@ export class BookingService {
           holdExpiresAt: isUpfront ? holdExpiresAt : null,
         },
       })
+
+      // Atomically commit coupon, owner promotion & loyalty redemptions with FOR UPDATE locks
+      if (this.monetizationService && discountPaise > 0) {
+        await this.monetizationService.commitBookingDiscountsInTx(tx, {
+          bookingId: created.id,
+          customerId,
+          listingId: listing.id,
+          ownerId: listing.ownerId,
+          city: listing.city,
+          vehicleType: input.vehicleType,
+          paymentPolicy: listing.paymentPolicy,
+          durationMinutes,
+          baseSubtotalPaise: preSubtotal,
+          bookingStartTime: input.startTime,
+          couponCode: input.couponCode,
+          loyaltyPointsToRedeem: input.loyaltyPointsToRedeem,
+          promotionCampaignId: input.promotionCampaignId,
+        })
+      }
 
       // Create reservation hold for UPFRONT pending payment bookings
       if (isUpfront) {
@@ -474,7 +617,11 @@ export class BookingService {
       return { record: full, replayed: false }
     })
 
-    if (!result.replayed) {
+      if (!result.replayed && input.couponCode && this.monetizationService) {
+        await this.monetizationService.coupons.checkCouponAbuseSignal(customerId).catch(() => {})
+      }
+
+      if (!result.replayed) {
       const rec = result.record
       const eventName =
         rec.status === BookingStatus.CONFIRMED ? 'booking.confirmed' : 'booking.created'
@@ -746,6 +893,10 @@ export class BookingService {
             notes: 'Cancelled prior to parking session.',
           },
         })
+      }
+
+      if (this.monetizationService) {
+        await this.monetizationService.handleBookingCancelledOrExpiredInTx(tx, bookingId)
       }
 
       await tx.bookingStatusHistory.create({
@@ -1636,6 +1787,11 @@ export class BookingService {
       await this.earningsService.markBookingEarningsEligibleAfterCompletion(updated.id, now)
     }
 
+    // Phase 8: Trigger idempotent loyalty earn & referral qualification for completed booking
+    if (this.monetizationService) {
+      await this.monetizationService.handleBookingCompletedOrPaid(updated.id)
+    }
+
     const paidAmountPaise = updated.paymentObligation?.paidAmountPaise ?? 0
     const overpaymentPaise = Math.max(0, paidAmountPaise - breakdown.finalAmountPaise)
     if (
@@ -1891,6 +2047,10 @@ export class BookingService {
             failureReason: 'Reservation hold expired before payment confirmation.',
           },
         })
+
+        if (this.monetizationService) {
+          await this.monetizationService.handleBookingCancelledOrExpiredInTx(tx, current.id)
+        }
 
         await tx.bookingStatusHistory.create({
           data: {

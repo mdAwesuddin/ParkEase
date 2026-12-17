@@ -214,6 +214,46 @@ const SupportPortalPage = lazy(() =>
     default: m.SupportPortalPage,
   })),
 )
+const OffersPage = lazy(() =>
+  import('@/pages/growth/OffersPage').then((m) => ({
+    default: m.OffersPage,
+  })),
+)
+const CityParkingPage = lazy(() =>
+  import('@/pages/parking/CityParkingPage').then((m) => ({
+    default: m.CityParkingPage,
+  })),
+)
+const OwnerSubscriptionPage = lazy(() =>
+  import('@/pages/owner/OwnerSubscriptionPage').then((m) => ({
+    default: m.OwnerSubscriptionPage,
+  })),
+)
+const OwnerPromotionsPage = lazy(() =>
+  import('@/pages/owner/OwnerPromotionsPage').then((m) => ({
+    default: m.OwnerPromotionsPage,
+  })),
+)
+const AdminMonetizationPage = lazy(() =>
+  import('@/pages/admin/AdminMonetizationPage').then((m) => ({
+    default: m.AdminMonetizationPage,
+  })),
+)
+const AdminCampaignsPage = lazy(() =>
+  import('@/pages/admin/AdminCampaignsPage').then((m) => ({
+    default: m.AdminCampaignsPage,
+  })),
+)
+const AdminPromotionsPage = lazy(() =>
+  import('@/pages/admin/AdminPromotionsPage').then((m) => ({
+    default: m.AdminPromotionsPage,
+  })),
+)
+const AdminGrowthAnalyticsPage = lazy(() =>
+  import('@/pages/admin/AdminGrowthAnalyticsPage').then((m) => ({
+    default: m.AdminGrowthAnalyticsPage,
+  })),
+)
 
 export function AppRouter() {
   return (
@@ -232,9 +272,12 @@ export function AppRouter() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/search" element={<ParkingSearchPage />} />
             <Route path="/parking/:id" element={<ParkingDetailPage />} />
+            <Route path="/parking-in/:citySlug" element={<CityParkingPage />} />
+            <Route path="/offers" element={<OffersPage />} />
             <Route path="/parking-assistant" element={<ParkingAssistantPage />} />
 
             {/* Auth routes */}
+            <Route path="/login" element={<UserLoginPage />} />
             <Route path="/user/login" element={<UserLoginPage />} />
             <Route path="/owner/login" element={<OwnerLoginPage />} />
             <Route path="/admin/login" element={<AdminLoginPage />} />
@@ -375,6 +418,54 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
                   <OwnerInsightsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/subscription"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerSubscriptionPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/subscription/plans"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerSubscriptionPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/subscription/billing"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerSubscriptionPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/subscription/history"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerSubscriptionPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/promotions"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerPromotionsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/promotions/create"
+              element={
+                <ProtectedRoute allowedRoles={['OWNER']} loginPath="/owner/login">
+                  <OwnerPromotionsPage />
                 </ProtectedRoute>
               }
             />
@@ -569,6 +660,38 @@ export function AppRouter() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
                   <AdminAIInsightsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/monetization"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminMonetizationPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/campaigns"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminCampaignsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/promotions"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminPromotionsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/growth"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']} loginPath="/admin/login">
+                  <AdminGrowthAnalyticsPage />
                 </ProtectedRoute>
               }
             />

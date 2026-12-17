@@ -110,6 +110,45 @@ export interface GatewayTransferReversalResult {
   currency: string
 }
 
+export interface CreateGatewaySubscriptionPlanInput {
+  period: 'monthly' | 'yearly'
+  interval: number
+  name: string
+  description?: string
+  amountPaise: number
+  currency: string
+  notes?: Record<string, string>
+}
+
+export interface GatewaySubscriptionPlanResult {
+  id: string
+  period: string
+  interval: number
+  amount: number
+  currency: string
+}
+
+export interface CreateGatewaySubscriptionInput {
+  planId: string
+  totalCount: number
+  quantity?: number
+  customerNotify?: boolean
+  startAtEpochSeconds?: number
+  notes: Record<string, string>
+}
+
+export interface GatewaySubscriptionResult {
+  id: string
+  planId: string
+  status: string
+  shortUrl: string | null
+  currentStart: number | null
+  currentEnd: number | null
+  chargeAt: number | null
+  paidCount: number
+  remainingCount: number
+}
+
 /**
  * Replaceable payment gateway abstraction.
  * Phase 5 implements this with RazorpayPaymentGatewayProvider (official Razorpay REST API v1/v2).
@@ -161,6 +200,25 @@ export interface PaymentGatewayProvider {
     transferId: string,
     input: { amountPaise: number; notes: Record<string, string> },
   ): Promise<GatewayTransferReversalResult>
+
+  createSubscriptionPlan(
+    input: CreateGatewaySubscriptionPlanInput,
+  ): Promise<GatewaySubscriptionPlanResult>
+  createSubscription(input: CreateGatewaySubscriptionInput): Promise<GatewaySubscriptionResult>
+  fetchSubscription(subscriptionId: string): Promise<GatewaySubscriptionResult>
+  cancelSubscription(
+    subscriptionId: string,
+    cancelAtCycleEnd: boolean,
+  ): Promise<GatewaySubscriptionResult>
+  verifySubscriptionCheckoutSignature(input: {
+    subscriptionId: string
+    paymentId: string
+    signature: string
+  }): boolean
+  verifySubscriptionWebhookSignature(input: {
+    rawBody: Buffer | string
+    signature: string
+  }): boolean
 }
 
 export function timingSafeHexCompare(expectedHex: string, providedHex: string): boolean {
@@ -181,6 +239,18 @@ export function computeRazorpayCheckoutSignature(
   keySecret: string,
 ): string {
   return crypto.createHmac('sha256', keySecret).update(`${orderId}|${paymentId}`).digest('hex')
+}
+
+export function computeRazorpaySubscriptionSignature(
+  paymentId: string,
+  subscriptionId: string,
+  keySecret: string,
+): string {
+  // Official Razorpay Subscriptions signature format: HMAC_SHA256(razorpay_payment_id + "|" + razorpay_subscription_id, key_secret)
+  return crypto
+    .createHmac('sha256', keySecret)
+    .update(`${paymentId}|${subscriptionId}`)
+    .digest('hex')
 }
 
 export function computeRazorpayWebhookSignature(
@@ -233,6 +303,7 @@ export class RazorpayPaymentGatewayProvider implements PaymentGatewayProvider {
   private readonly keyId: string
   private readonly keySecret: string
   private readonly webhookSecret: string
+  private readonly subscriptionWebhookSecret: string
   private readonly apiBaseUrl: string
   private readonly routeEnabled: boolean
   private readonly autoCapture: boolean
@@ -245,6 +316,7 @@ export class RazorpayPaymentGatewayProvider implements PaymentGatewayProvider {
     | 'RAZORPAY_KEY_ID'
     | 'RAZORPAY_KEY_SECRET'
     | 'RAZORPAY_WEBHOOK_SECRET'
+    | 'RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET'
     | 'RAZORPAY_API_BASE_URL'
     | 'RAZORPAY_ROUTE_ENABLED'
     | 'RAZORPAY_AUTO_CAPTURE'
@@ -255,6 +327,8 @@ export class RazorpayPaymentGatewayProvider implements PaymentGatewayProvider {
     this.keyId = config.RAZORPAY_KEY_ID
     this.keySecret = config.RAZORPAY_KEY_SECRET
     this.webhookSecret = config.RAZORPAY_WEBHOOK_SECRET
+    this.subscriptionWebhookSecret =
+      config.RAZORPAY_SUBSCRIPTION_WEBHOOK_SECRET || config.RAZORPAY_WEBHOOK_SECRET
     this.apiBaseUrl = config.RAZORPAY_API_BASE_URL.replace(/\/+$/, '')
     this.routeEnabled = config.PAYMENTS_ENABLED && config.RAZORPAY_ROUTE_ENABLED
     this.autoCapture = config.RAZORPAY_AUTO_CAPTURE
@@ -648,5 +722,121 @@ export class RazorpayPaymentGatewayProvider implements PaymentGatewayProvider {
       amount: Number(raw.amount ?? input.amountPaise),
       currency: String(raw.currency ?? 'INR'),
     }
+  }
+
+  async createSubscriptionPlan(
+    input: CreateGatewaySubscriptionPlanInput,
+  ): Promise<GatewaySubscriptionPlanResult> {
+    const raw = await this.requestRazorpay<Record<string, unknown>>('POST', '/v1/plans', {
+      period: input.period,
+      interval: input.interval,
+      item: {
+        name: input.name,
+        amount: input.amountPaise,
+        currency: input.currency,
+        ...(input.description ? { description: input.description } : {}),
+      },
+      ...(input.notes ? { notes: input.notes } : {}),
+    })
+
+    const item = (raw.item as Record<string, unknown> | undefined) ?? {}
+    return {
+      id: String(raw.id ?? ''),
+      period: String(raw.period ?? input.period),
+      interval: Number(raw.interval ?? input.interval),
+      amount: Number(item.amount ?? input.amountPaise),
+      currency: String(item.currency ?? input.currency),
+    }
+  }
+
+  async createSubscription(
+    input: CreateGatewaySubscriptionInput,
+  ): Promise<GatewaySubscriptionResult> {
+    const raw = await this.requestRazorpay<Record<string, unknown>>('POST', '/v1/subscriptions', {
+      plan_id: input.planId,
+      total_count: input.totalCount,
+      quantity: input.quantity ?? 1,
+      customer_notify: input.customerNotify === false ? 0 : 1,
+      ...(input.startAtEpochSeconds ? { start_at: input.startAtEpochSeconds } : {}),
+      notes: input.notes,
+    })
+
+    return {
+      id: String(raw.id ?? ''),
+      planId: String(raw.plan_id ?? input.planId),
+      status: String(raw.status ?? 'created'),
+      shortUrl: typeof raw.short_url === 'string' ? raw.short_url : null,
+      currentStart: typeof raw.current_start === 'number' ? raw.current_start : null,
+      currentEnd: typeof raw.current_end === 'number' ? raw.current_end : null,
+      chargeAt: typeof raw.charge_at === 'number' ? raw.charge_at : null,
+      paidCount: Number(raw.paid_count ?? 0),
+      remainingCount: Number(raw.remaining_count ?? input.totalCount),
+    }
+  }
+
+  async fetchSubscription(subscriptionId: string): Promise<GatewaySubscriptionResult> {
+    const raw = await this.requestRazorpay<Record<string, unknown>>(
+      'GET',
+      `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    )
+    return {
+      id: String(raw.id ?? subscriptionId),
+      planId: String(raw.plan_id ?? ''),
+      status: String(raw.status ?? 'created'),
+      shortUrl: typeof raw.short_url === 'string' ? raw.short_url : null,
+      currentStart: typeof raw.current_start === 'number' ? raw.current_start : null,
+      currentEnd: typeof raw.current_end === 'number' ? raw.current_end : null,
+      chargeAt: typeof raw.charge_at === 'number' ? raw.charge_at : null,
+      paidCount: Number(raw.paid_count ?? 0),
+      remainingCount: Number(raw.remaining_count ?? 0),
+    }
+  }
+
+  async cancelSubscription(
+    subscriptionId: string,
+    cancelAtCycleEnd: boolean,
+  ): Promise<GatewaySubscriptionResult> {
+    const raw = await this.requestRazorpay<Record<string, unknown>>(
+      'POST',
+      `/v1/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
+      { cancel_at_cycle_end: cancelAtCycleEnd ? 1 : 0 },
+    )
+    return {
+      id: String(raw.id ?? subscriptionId),
+      planId: String(raw.plan_id ?? ''),
+      status: String(raw.status ?? 'cancelled'),
+      shortUrl: typeof raw.short_url === 'string' ? raw.short_url : null,
+      currentStart: typeof raw.current_start === 'number' ? raw.current_start : null,
+      currentEnd: typeof raw.current_end === 'number' ? raw.current_end : null,
+      chargeAt: typeof raw.charge_at === 'number' ? raw.charge_at : null,
+      paidCount: Number(raw.paid_count ?? 0),
+      remainingCount: Number(raw.remaining_count ?? 0),
+    }
+  }
+
+  verifySubscriptionCheckoutSignature(input: {
+    subscriptionId: string
+    paymentId: string
+    signature: string
+  }): boolean {
+    if (!this.keySecret) return false
+    const expected = computeRazorpaySubscriptionSignature(
+      input.paymentId,
+      input.subscriptionId,
+      this.keySecret,
+    )
+    return timingSafeHexCompare(expected, input.signature)
+  }
+
+  verifySubscriptionWebhookSignature(input: {
+    rawBody: Buffer | string
+    signature: string
+  }): boolean {
+    if (!this.subscriptionWebhookSecret) return false
+    const expected = computeRazorpayWebhookSignature(
+      input.rawBody,
+      this.subscriptionWebhookSecret,
+    )
+    return timingSafeHexCompare(expected, input.signature)
   }
 }

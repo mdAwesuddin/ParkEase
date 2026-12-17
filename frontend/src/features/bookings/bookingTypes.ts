@@ -63,6 +63,13 @@ export interface BookingQuoteDto {
   formattedTotal: string
   formattedPayableNow: string
   formattedPayableLater: string
+  discountBreakdown?: Array<{
+    source: 'COUPON' | 'OWNER_PROMOTION' | 'LOYALTY_POINTS'
+    label: string
+    discountPaise: number
+    code?: string
+    points?: number
+  }>
 }
 
 export interface BookingDto {

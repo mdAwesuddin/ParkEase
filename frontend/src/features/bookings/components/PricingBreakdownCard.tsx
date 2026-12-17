@@ -13,6 +13,13 @@ interface PricingBreakdownCardProps {
   additionalChargesPaise: number
   additionalChargesNote?: string | null
   discountPaise?: number
+  discountBreakdown?: Array<{
+    source: 'COUPON' | 'OWNER_PROMOTION' | 'LOYALTY_POINTS'
+    label: string
+    discountPaise: number
+    code?: string
+    points?: number
+  }>
   overtimeMinutes?: number
   overtimeAmountPaise?: number
   totalAmountPaise: number
@@ -52,11 +59,27 @@ export function PricingBreakdownCard(props: PricingBreakdownCardProps) {
         </div>
       )}
       {(props.discountPaise ?? 0) > 0 && (
-        <div className="flex items-center justify-between text-brand-teal">
-          <span>Discount</span>
-          <span className="font-semibold tabular-nums">
-            -{formatPaise(props.discountPaise ?? 0, currency)}
-          </span>
+        <div className="space-y-1">
+          {props.discountBreakdown && props.discountBreakdown.length > 0 ? (
+            props.discountBreakdown.map((item, idx) => (
+              <div
+                key={`${item.source}-${idx}`}
+                className="flex items-center justify-between text-brand-teal"
+              >
+                <span>{item.label}</span>
+                <span className="font-semibold tabular-nums">
+                  -{formatPaise(item.discountPaise, currency)}
+                </span>
+              </div>
+            ))
+          ) : (
+            <div className="flex items-center justify-between text-brand-teal">
+              <span>Discount</span>
+              <span className="font-semibold tabular-nums">
+                -{formatPaise(props.discountPaise ?? 0, currency)}
+              </span>
+            </div>
+          )}
         </div>
       )}
       {(props.overtimeMinutes ?? 0) > 0 && (

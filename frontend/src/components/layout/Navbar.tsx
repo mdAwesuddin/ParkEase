@@ -7,9 +7,12 @@ import {
   CalendarCheck,
   ChevronDown,
   CreditCard,
+  Crown,
+  Gift,
   Landmark,
   LifeBuoy,
   LogOut,
+  Megaphone,
   Menu,
   Scale,
   Search,
@@ -41,8 +44,8 @@ interface NavLinkItem {
 const GUEST_NAV_LINKS: readonly NavLinkItem[] = [
   { label: 'Home', href: '/#home', isRoute: false },
   { label: 'Find Parking', href: '/search', isRoute: true },
+  { label: 'Offers', href: '/offers', isRoute: true },
   { label: 'AI Assistant', href: '/parking-assistant', isRoute: true },
-  { label: 'How It Works', href: '/#how-it-works', isRoute: false },
   { label: 'For Owners', href: '/#for-owners', isRoute: false },
 ]
 
@@ -309,6 +312,22 @@ export function Navbar() {
                     {effectiveMode === 'OWNER' ? (
                       <>
                         <Link
+                          to="/owner/subscription"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <Crown className="h-4 w-4 text-brand-teal" />
+                          Subscription &amp; Billing
+                        </Link>
+                        <Link
+                          to="/owner/promotions"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                        >
+                          <Megaphone className="h-4 w-4 text-brand-teal" />
+                          Promotions &amp; Featured
+                        </Link>
+                        <Link
                           to="/owner/onboarding"
                           onClick={() => setAccountMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
@@ -354,6 +373,14 @@ export function Navbar() {
                       <>
                         {hasCustomer && (
                           <>
+                            <Link
+                              to="/offers"
+                              onClick={() => setAccountMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-brand-navy"
+                            >
+                              <Gift className="h-4 w-4 text-brand-teal" />
+                              Offers, Referrals &amp; Loyalty
+                            </Link>
                             <Link
                               to="/account"
                               onClick={() => setAccountMenuOpen(false)}

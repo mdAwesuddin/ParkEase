@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
@@ -62,12 +62,16 @@ export function AuthShell({
   footerExtra,
 }: AuthShellProps) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const dispatch = useAppDispatch()
   const existingUser = useAppSelector((state) => state.auth.user)
 
   const [step, setStep] = useState<'email' | 'otp'>('email')
   const [email, setEmail] = useState(
     () => (intendedRole !== 'ADMIN' && existingUser?.email ? existingUser.email : ''),
+  )
+  const [referralCode, setReferralCode] = useState(
+    () => (intendedRole === 'CUSTOMER' ? (searchParams.get('ref') ?? '').trim().toUpperCase() : ''),
   )
   const [otp, setOtp] = useState('')
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
@@ -156,6 +160,9 @@ export function AuthShell({
               email: email.trim(),
               otp: cleanOtp,
               intendedRole,
+              ...(intendedRole === 'CUSTOMER' && referralCode.trim().length >= 3
+                ? { referralCode: referralCode.trim().toUpperCase() }
+                : {}),
             }).unwrap()
 
       dispatch(
@@ -267,6 +274,22 @@ export function AuthShell({
                   />
                 </div>
               </div>
+
+              {intendedRole === 'CUSTOMER' && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="auth-referral-code" className="text-xs text-slate-600">
+                    Referral Code (Optional — for new driver accounts)
+                  </Label>
+                  <Input
+                    id="auth-referral-code"
+                    type="text"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. PQ1A2B3C4D"
+                    className="font-mono uppercase text-xs h-10"
+                  />
+                </div>
+              )}
 
               {errorMessage && (
                 <div

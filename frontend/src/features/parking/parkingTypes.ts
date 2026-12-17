@@ -173,6 +173,12 @@ export interface PublicListingDto {
   amenities: AmenityItem[]
   operatingHours: ListingOperatingHoursDto[]
   pricing: ListingPricingDto[]
+  sponsorship?: {
+    isSponsored: boolean
+    badgeLabel: string | null
+    placementType: string | null
+    featuredListingId: string | null
+  }
 }
 
 export interface PaginationMeta {

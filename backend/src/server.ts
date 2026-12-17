@@ -12,6 +12,9 @@ const {
   reconciliationService,
   realtimeService,
   aiAssistantService,
+  loyaltyService,
+  subscriptionService,
+  featuredListingService,
 } = createAppWithServices({ config: env, prisma })
 
 const httpServer = http.createServer(app)
@@ -96,6 +99,20 @@ const aiConversationRetentionTimer = setInterval(() => {
 }, 60 * 60 * 1000)
 aiConversationRetentionTimer.unref()
 
+// Phase 8: Growth & Monetization lifecycle sweeper (loyalty expiry, subscription trials/grace, featured listings)
+const growthSweepTimer = setInterval(() => {
+  Promise.allSettled([
+    loyaltyService.expireDuePoints(),
+    subscriptionService.sweepExpiredSubscriptions(),
+    featuredListingService.expireElapsedFeaturedListings(),
+  ]).catch((error) => {
+    logger.error('Failed to run Phase 8 growth lifecycle sweep', {
+      errorMessage: error instanceof Error ? error.message : 'Unknown error',
+    })
+  })
+}, env.GROWTH_SWEEP_INTERVAL_MS)
+growthSweepTimer.unref()
+
 httpServer.listen(env.PORT, '127.0.0.1', () => {
   logger.info('Parqorbit backend server listening', {
     port: env.PORT,
@@ -114,6 +131,7 @@ async function shutdown(signal: string) {
   clearInterval(webhookWorkerTimer)
   clearInterval(reconciliationTimer)
   clearInterval(aiConversationRetentionTimer)
+  clearInterval(growthSweepTimer)
   await realtimeService.close()
   httpServer.close(async () => {
     await prisma.$disconnect()

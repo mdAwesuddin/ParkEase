@@ -17,6 +17,7 @@ import { isUuid } from '../parking/parking.validators.js'
 import type { RealtimeService } from '../realtime/socket.service.js'
 import type { PaymentService } from './payment.service.js'
 import type { RefundService } from './refund.service.js'
+import type { SubscriptionService } from '../growth/subscription.service.js'
 
 interface SanitizedWebhookExtract {
   eventType: string
@@ -45,6 +46,8 @@ function extractSanitizedWebhookPayload(rawJson: Record<string, unknown>): Sanit
   const refundEntity = payload.refund?.entity
   const transferEntity = payload.transfer?.entity
   const settlementEntity = payload.settlement?.entity
+  const subscriptionEntity = payload.subscription?.entity
+  const invoiceEntity = payload.invoice?.entity
 
   const paymentId =
     (typeof paymentEntity?.id === 'string' ? paymentEntity.id : null) ??
@@ -93,6 +96,45 @@ function extractSanitizedWebhookPayload(rawJson: Record<string, unknown>): Sanit
     transferStatus,
     settlementStatus,
     settlementId,
+    subscription: subscriptionEntity
+      ? {
+          entity: {
+            id: typeof subscriptionEntity.id === 'string' ? subscriptionEntity.id : null,
+            status: typeof subscriptionEntity.status === 'string' ? subscriptionEntity.status : null,
+            current_start:
+              typeof subscriptionEntity.current_start === 'number'
+                ? subscriptionEntity.current_start
+                : null,
+            current_end:
+              typeof subscriptionEntity.current_end === 'number'
+                ? subscriptionEntity.current_end
+                : null,
+          },
+        }
+      : undefined,
+    invoice: invoiceEntity
+      ? {
+          entity: {
+            id: typeof invoiceEntity.id === 'string' ? invoiceEntity.id : null,
+            subscription_id:
+              typeof invoiceEntity.subscription_id === 'string'
+                ? invoiceEntity.subscription_id
+                : null,
+            status: typeof invoiceEntity.status === 'string' ? invoiceEntity.status : null,
+          },
+        }
+      : undefined,
+    payment: paymentEntity
+      ? {
+          entity: {
+            id: paymentId,
+            amount: paymentAmount,
+            currency: paymentCurrency,
+            status: paymentStatus,
+            error_description: paymentErrorDescription,
+          },
+        }
+      : undefined,
   }
 
   return {
@@ -122,6 +164,7 @@ export class PaymentWebhookService {
   private readonly refundService: RefundService
   private readonly emailService: EmailService
   private readonly realtimeService: RealtimeService
+  private subscriptionService?: SubscriptionService
   private readonly inFlight = new Map<string, Promise<WebhookProcessingStatus>>()
 
   constructor(deps: {
@@ -132,6 +175,7 @@ export class PaymentWebhookService {
     refundService: RefundService
     emailService: EmailService
     realtimeService: RealtimeService
+    subscriptionService?: SubscriptionService
   }) {
     this.prisma = deps.prisma
     this.config = deps.config
@@ -140,6 +184,11 @@ export class PaymentWebhookService {
     this.refundService = deps.refundService
     this.emailService = deps.emailService
     this.realtimeService = deps.realtimeService
+    this.subscriptionService = deps.subscriptionService
+  }
+
+  setSubscriptionService(service: SubscriptionService) {
+    this.subscriptionService = service
   }
 
   /**
@@ -152,15 +201,21 @@ export class PaymentWebhookService {
     signatureHeader: string | undefined
     eventIdHeader: string | undefined
     processImmediately?: boolean
+    useSubscriptionSecret?: boolean
   }) {
     if (!params.signatureHeader || !params.signatureHeader.trim()) {
       throw new AppError(400, 'WEBHOOK_SIGNATURE_INVALID', 'Missing X-Razorpay-Signature header.')
     }
 
-    const signatureValid = this.paymentProvider.verifyWebhookSignature({
-      rawBody: params.rawBody,
-      signature: params.signatureHeader,
-    })
+    const signatureValid = params.useSubscriptionSecret
+      ? this.paymentProvider.verifySubscriptionWebhookSignature({
+          rawBody: params.rawBody,
+          signature: params.signatureHeader,
+        })
+      : this.paymentProvider.verifyWebhookSignature({
+          rawBody: params.rawBody,
+          signature: params.signatureHeader,
+        })
 
     if (!signatureValid) {
       throw new AppError(
@@ -534,6 +589,22 @@ export class PaymentWebhookService {
       if (!event.razorpayTransferId) return WebhookProcessingStatus.IGNORED
       await this.handleRouteTransferWebhook(event.razorpayTransferId, eventType, data)
       return WebhookProcessingStatus.PROCESSED
+    }
+
+    // 4. Phase 8 Razorpay Subscription & Recurring Billing events
+    if (
+      this.subscriptionService &&
+      (eventType.startsWith('subscription.') ||
+        eventType === 'invoice.paid' ||
+        eventType === 'invoice.payment_failed')
+    ) {
+      const subResult = await this.subscriptionService.handleSubscriptionWebhookEvent(
+        eventType,
+        data,
+      )
+      return subResult.handled
+        ? WebhookProcessingStatus.PROCESSED
+        : WebhookProcessingStatus.IGNORED
     }
 
     // Unknown/unsupported webhook events are safely ignored without erroring

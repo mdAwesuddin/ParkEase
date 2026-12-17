@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /search
+Allow: /offers
+Allow: /parking/
+Allow: /parking-in/
+Disallow: /admin/
+Disallow: /owner/
+Disallow: /account
+Disallow: /bookings
+Disallow: /payments
+
+Sitemap: /sitemap.xml

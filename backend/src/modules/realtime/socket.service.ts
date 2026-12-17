@@ -283,6 +283,37 @@ export class RealtimeService {
     this.io.to([...rooms]).emit(params.event, params.payload)
   }
 
+  emitGrowthEvent(params: {
+    event:
+      | 'growth:loyalty_earned'
+      | 'growth:referral_rewarded'
+      | 'growth:campaign_announced'
+      | 'growth:subscription_activated'
+      | 'growth:subscription_renewed'
+      | 'growth:subscription_payment_failed'
+      | 'growth:promotion_activated'
+      | 'growth:admin_alert'
+    userId?: string | null
+    notifyAdmins?: boolean
+    payload: Record<string, unknown>
+  }): void {
+    if (!this.io) return
+
+    const rooms = new Set<string>()
+    if (params.userId) {
+      rooms.add(`user:${params.userId}`)
+    }
+    if (params.notifyAdmins) {
+      rooms.add('admin:operations')
+    }
+    if (rooms.size === 0) return
+
+    this.io.to([...rooms]).emit(params.event, {
+      ...params.payload,
+      timestamp: new Date().toISOString(),
+    })
+  }
+
   async close(): Promise<void> {
     if (!this.io) return
     await this.io.close()

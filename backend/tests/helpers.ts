@@ -114,7 +114,24 @@ export function createTestPrisma(): PrismaClient {
 }
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
-  // Phase 7 tables first
+  // Phase 8 tables first (respecting FK order)
+  await prisma.customerAcquisitionEvent.deleteMany()
+  await prisma.growthCampaign.deleteMany()
+  await prisma.promotionRedemption.deleteMany()
+  await prisma.promotionCampaign.deleteMany()
+  await prisma.featuredListing.deleteMany()
+  await prisma.featuredListingPackage.deleteMany()
+  await prisma.subscriptionPayment.deleteMany()
+  await prisma.ownerSubscription.deleteMany()
+  await prisma.loyaltyTransaction.deleteMany()
+  await prisma.loyaltyAccount.deleteMany()
+  await prisma.loyaltyProgramConfig.deleteMany()
+  await prisma.referralTransaction.deleteMany()
+  await prisma.referralCode.deleteMany()
+  await prisma.referralProgramConfig.deleteMany()
+  await prisma.couponRedemption.deleteMany()
+  await prisma.coupon.deleteMany()
+  // Phase 7 tables
   await prisma.aIInsightRecord.deleteMany()
   await prisma.listingPricingHistory.deleteMany()
   await prisma.pricingRecommendation.deleteMany()
@@ -150,6 +167,7 @@ export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.ownerEarningsLedger.deleteMany()
   await prisma.ownerLinkedAccount.deleteMany()
   await prisma.platformCommissionConfig.deleteMany()
+  await prisma.subscriptionPlan.deleteMany()
   await prisma.paymentRefund.deleteMany()
   await prisma.paymentWebhookEvent.deleteMany()
   // Phase 4–2 tables

@@ -30,6 +30,9 @@ export const quoteRequestSchema = z
     startTime: ISO_DATE_SCHEMA,
     endTime: ISO_DATE_SCHEMA,
     paymentMode: z.nativeEnum(PaymentMethodChoice).optional(),
+    couponCode: z.string().trim().min(2).max(48).optional(),
+    loyaltyPointsToRedeem: z.number().int().min(0).max(1000000).optional(),
+    promotionCampaignId: z.string().uuid().optional(),
   })
   .strict()
 
@@ -50,6 +53,9 @@ export const createBookingSchema = z
     endTime: ISO_DATE_SCHEMA,
     paymentMode: z.nativeEnum(PaymentMethodChoice).optional(),
     idempotencyKey: z.string().trim().min(8).max(128).optional(),
+    couponCode: z.string().trim().min(2).max(48).optional(),
+    loyaltyPointsToRedeem: z.number().int().min(0).max(1000000).optional(),
+    promotionCampaignId: z.string().uuid().optional(),
   })
   .strict()
 

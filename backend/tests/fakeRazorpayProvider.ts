@@ -5,16 +5,21 @@ import {
 } from '@prisma/client'
 import {
   computeRazorpayCheckoutSignature,
+  computeRazorpaySubscriptionSignature,
   computeRazorpayWebhookSignature,
   timingSafeHexCompare,
   type CreateGatewayOrderInput,
   type CreateGatewayRefundInput,
+  type CreateGatewaySubscriptionInput,
+  type CreateGatewaySubscriptionPlanInput,
   type CreateLinkedAccountInput,
   type CreateTransferInput,
   type GatewayLinkedAccountResult,
   type GatewayOrderResult,
   type GatewayPaymentResult,
   type GatewayRefundResult,
+  type GatewaySubscriptionPlanResult,
+  type GatewaySubscriptionResult,
   type GatewayTransferResult,
   type GatewayTransferReversalResult,
   type PaymentGatewayProvider,
@@ -45,6 +50,8 @@ export class FakeRazorpayProvider implements PaymentGatewayProvider {
   public refunds = new Map<string, GatewayRefundResult>()
   public linkedAccounts = new Map<string, GatewayLinkedAccountResult>()
   public transfers = new Map<string, GatewayTransferResult>()
+  public subscriptionPlans = new Map<string, GatewaySubscriptionPlanResult>()
+  public subscriptions = new Map<string, GatewaySubscriptionResult>()
 
   private seq = 1
 
@@ -80,6 +87,10 @@ export class FakeRazorpayProvider implements PaymentGatewayProvider {
 
   signWebhook(rawBody: Buffer | string): string {
     return computeRazorpayWebhookSignature(rawBody, this.webhookSecret)
+  }
+
+  signSubscriptionCheckout(paymentId: string, subscriptionId: string): string {
+    return computeRazorpaySubscriptionSignature(paymentId, subscriptionId, this.keySecret)
   }
 
   seedPayment(payment: GatewayPaymentResult): GatewayPaymentResult {
@@ -277,5 +288,84 @@ export class FakeRazorpayProvider implements PaymentGatewayProvider {
       amount: input.amountPaise,
       currency: 'INR',
     }
+  }
+
+  async createSubscriptionPlan(
+    input: CreateGatewaySubscriptionPlanInput,
+  ): Promise<GatewaySubscriptionPlanResult> {
+    if (!this.enabled) {
+      throw new AppError(503, 'PAYMENTS_DISABLED', 'Payments disabled.')
+    }
+    const id = `plan_Test${String(this.seq++).padStart(6, '0')}`
+    const plan: GatewaySubscriptionPlanResult = {
+      id,
+      period: input.period,
+      interval: input.interval,
+      amount: input.amountPaise,
+      currency: input.currency,
+    }
+    this.subscriptionPlans.set(id, plan)
+    return plan
+  }
+
+  async createSubscription(
+    input: CreateGatewaySubscriptionInput,
+  ): Promise<GatewaySubscriptionResult> {
+    if (!this.enabled) {
+      throw new AppError(503, 'PAYMENTS_DISABLED', 'Payments disabled.')
+    }
+    const id = `sub_Test${String(this.seq++).padStart(6, '0')}`
+    const nowSec = Math.floor(Date.now() / 1000)
+    const sub: GatewaySubscriptionResult = {
+      id,
+      planId: input.planId,
+      status: 'created',
+      shortUrl: `https://rzp.io/i/${id}`,
+      currentStart: nowSec,
+      currentEnd: nowSec + 30 * 24 * 60 * 60,
+      chargeAt: input.startAtEpochSeconds ?? nowSec,
+      paidCount: 0,
+      remainingCount: input.totalCount,
+    }
+    this.subscriptions.set(id, sub)
+    return sub
+  }
+
+  async fetchSubscription(subscriptionId: string): Promise<GatewaySubscriptionResult> {
+    const sub = this.subscriptions.get(subscriptionId)
+    if (!sub) {
+      throw new AppError(404, 'SUBSCRIPTION_NOT_FOUND', 'Subscription not found at gateway.')
+    }
+    return sub
+  }
+
+  async cancelSubscription(
+    subscriptionId: string,
+    _cancelAtCycleEnd: boolean,
+  ): Promise<GatewaySubscriptionResult> {
+    const sub = await this.fetchSubscription(subscriptionId)
+    const updated: GatewaySubscriptionResult = { ...sub, status: 'cancelled' }
+    this.subscriptions.set(subscriptionId, updated)
+    return updated
+  }
+
+  verifySubscriptionCheckoutSignature(input: {
+    subscriptionId: string
+    paymentId: string
+    signature: string
+  }): boolean {
+    const expected = computeRazorpaySubscriptionSignature(
+      input.paymentId,
+      input.subscriptionId,
+      this.keySecret,
+    )
+    return timingSafeHexCompare(expected, input.signature)
+  }
+
+  verifySubscriptionWebhookSignature(input: {
+    rawBody: Buffer | string
+    signature: string
+  }): boolean {
+    return this.verifyWebhookSignature(input)
   }
 }

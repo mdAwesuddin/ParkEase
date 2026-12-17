@@ -1,0 +1,38 @@
+-- CreateEnum
+CREATE TYPE "DiscountType" AS ENUM ('PERCENTAGE', 'FIXED');
+
+-- CreateEnum
+CREATE TYPE "CouponStatus" AS ENUM ('DRAFT', 'ACTIVE', 'PAUSED', 'EXPIRED');
+
+-- CreateEnum
+CREATE TYPE "CouponRestorationPolicy" AS ENUM ('RESTORE_ON_CANCEL', 'NO_RESTORE');
+
+-- CreateEnum
+CREATE TYPE "ReferralStatus" AS ENUM ('PENDING', 'QUALIFIED', 'REWARDED', 'REVERSED', 'EXPIRED', 'REJECTED_FRAUD');
+
+-- CreateEnum
+CREATE TYPE "LoyaltyTransactionType" AS ENUM ('EARN', 'REDEEM', 'REVERSE', 'EXPIRE', 'ADMIN_ADJUST');
+
+-- CreateEnum
+CREATE TYPE "BillingInterval" AS ENUM ('MONTHLY', 'ANNUAL');
+
+-- CreateEnum
+CREATE TYPE "SubscriptionStatus" AS ENUM ('TRIALING', 'ACTIVE', 'PAST_DUE', 'PAUSED', 'CANCELLED', 'EXPIRED');
+
+-- CreateEnum
+CREATE TYPE "SubscriptionPaymentStatus" AS ENUM ('CREATED', 'AUTHORIZED', 'CAPTURED', 'FAILED', 'REFUNDED');
+
+-- CreateEnum
+CREATE TYPE "FeaturedPlacementType" AS ENUM ('SEARCH_TOP', 'AREA_FEATURED', 'SPONSORED_SLOT', 'CATEGORY_FEATURED');
+
+-- CreateEnum
+CREATE TYPE "FeaturedListingStatus" AS ENUM ('PENDING_PAYMENT', 'ACTIVE', 'PAUSED', 'EXPIRED', 'CANCELLED', 'TERMINATED');
+
+-- CreateEnum
+CREATE TYPE "PromotionCampaignStatus" AS ENUM ('DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'ENDED', 'DISABLED_BY_ADMIN');
+
+-- CreateEnum
+CREATE TYPE "GrowthCampaignType" AS ENUM ('COUPON', 'REFERRAL', 'LOYALTY', 'FEATURED_LISTING', 'OWNER_PROMOTION', 'RETENTION_EMAIL');
+
+-- CreateEnum
+CREATE TYPE "GrowthCampaignStatus" AS ENUM ('DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'ENDED');

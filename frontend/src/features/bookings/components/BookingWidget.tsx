@@ -14,6 +14,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { extractApiError } from '@/features/auth/authApi'
+import { CouponInput } from '@/features/growth/components/CouponComponents'
+import { useGetMyLoyaltyQuery } from '@/features/growth/growthApi'
 import {
   formatPrice,
   formatVehicleTypeLabel,
@@ -66,14 +68,25 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
     quote: BookingQuoteDto
   } | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [couponDraft, setCouponDraft] = useState('')
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null)
+  const [couponError, setCouponError] = useState<string | null>(null)
+  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('')
 
   const [getQuote, { isLoading: isQuoting }] = useGetBookingQuoteMutation()
   const [createBooking, { isLoading: isCreating }] = useCreateBookingMutation()
 
   const isCustomerLoggedIn = Boolean(auth.user?.roles.includes('CUSTOMER'))
+  const { data: loyaltySummary } = useGetMyLoyaltyQuery(undefined, { skip: !isCustomerLoggedIn })
 
-  const handleCheckAvailabilityAndQuote = async () => {
+  const parsedLoyaltyPoints =
+    loyaltyPointsInput.trim() && Number(loyaltyPointsInput) > 0
+      ? Math.floor(Number(loyaltyPointsInput))
+      : undefined
+
+  const handleCheckAvailabilityAndQuote = async (overrideCouponCode?: string | null) => {
     setErrorMessage(null)
+    setCouponError(null)
     setQuoteData(null)
     const startDate = new Date(startLocal)
     const endDate = new Date(endLocal)
@@ -81,6 +94,8 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
       setErrorMessage('Please enter valid start and end dates.')
       return
     }
+    const effectiveCoupon =
+      overrideCouponCode !== undefined ? overrideCouponCode : appliedCouponCode
     try {
       const res = await getQuote({
         listingId: listing.id,
@@ -88,10 +103,21 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
         startTime: startDate.toISOString(),
         endTime: endDate.toISOString(),
         paymentMode: listing.paymentPolicy === 'BOTH' ? paymentMode : undefined,
+        ...(effectiveCoupon ? { couponCode: effectiveCoupon } : {}),
+        ...(parsedLoyaltyPoints ? { loyaltyPointsToRedeem: parsedLoyaltyPoints } : {}),
       }).unwrap()
       setQuoteData(res)
+      if (effectiveCoupon) {
+        setAppliedCouponCode(effectiveCoupon)
+      }
     } catch (err) {
-      setErrorMessage(extractApiError(err).message)
+      const apiErr = extractApiError(err)
+      if (apiErr.code.startsWith('COUPON_')) {
+        setCouponError(apiErr.message)
+        if (overrideCouponCode) setAppliedCouponCode(null)
+      } else {
+        setErrorMessage(apiErr.message)
+      }
     }
   }
 
@@ -126,6 +152,8 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
         endTime: endDate.toISOString(),
         paymentMode: listing.paymentPolicy === 'BOTH' ? paymentMode : undefined,
         idempotencyKey,
+        ...(appliedCouponCode ? { couponCode: appliedCouponCode } : {}),
+        ...(parsedLoyaltyPoints ? { loyaltyPointsToRedeem: parsedLoyaltyPoints } : {}),
       }).unwrap()
       navigate(`/bookings/${res.booking.id}`)
     } catch (err) {
@@ -233,6 +261,50 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
               </div>
             )}
 
+            {isCustomerLoggedIn && (
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-surface-soft/70 p-3.5">
+                <CouponInput
+                  value={couponDraft}
+                  appliedCode={appliedCouponCode}
+                  appliedDiscountPaise={
+                    quoteData?.quote.discountBreakdown?.find((d) => d.source === 'COUPON')
+                      ?.discountPaise ?? 0
+                  }
+                  isValidating={isQuoting}
+                  errorMessage={couponError}
+                  onChange={setCouponDraft}
+                  onApply={(code) => void handleCheckAvailabilityAndQuote(code)}
+                  onRemove={() => {
+                    setAppliedCouponCode(null)
+                    setCouponDraft('')
+                    setCouponError(null)
+                    void handleCheckAvailabilityAndQuote(null)
+                  }}
+                />
+
+                {loyaltySummary?.account.canRedeem && (
+                  <div className="space-y-1.5 pt-2 border-t border-slate-200/80">
+                    <Label htmlFor="booking-loyalty-pts" className="text-xs">
+                      Redeem Loyalty Points (Available: {loyaltySummary.account.pointsBalance} pts)
+                    </Label>
+                    <Input
+                      id="booking-loyalty-pts"
+                      type="number"
+                      min={0}
+                      max={loyaltySummary.account.pointsBalance}
+                      placeholder={`Min ${loyaltySummary.program.minPointsToRedeem} pts`}
+                      value={loyaltyPointsInput}
+                      onChange={(e) => {
+                        setLoyaltyPointsInput(e.target.value)
+                        setQuoteData(null)
+                      }}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <Button
               type="button"
               variant="outline"
@@ -275,6 +347,7 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
                   additionalChargesPaise={quoteData.quote.additionalChargesPaise}
                   additionalChargesNote={quoteData.quote.additionalChargesNote}
                   discountPaise={quoteData.quote.discountPaise}
+                  discountBreakdown={quoteData.quote.discountBreakdown}
                   totalAmountPaise={quoteData.quote.totalAmountPaise}
                   paymentPolicy={quoteData.quote.paymentPolicy}
                   selectedPaymentMode={quoteData.quote.selectedPaymentMode}
