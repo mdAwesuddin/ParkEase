@@ -16,6 +16,8 @@ import { createCsrfProtectionMiddleware } from './middlewares/csrfProtection.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
 import {
   createAIRateLimiter,
+  createAdminRateLimiter,
+  createBookingCreateRateLimiter,
   createBookingVerifyRateLimiter,
   createGrowthRateLimiter,
   createOtpRateLimiters,
@@ -83,12 +85,15 @@ import { MonetizationService } from './modules/growth/monetization.service.js'
 import { PromotionService } from './modules/growth/promotion.service.js'
 import { ReferralService } from './modules/growth/referral.service.js'
 import { SubscriptionService } from './modules/growth/subscription.service.js'
+import { RedisService } from './modules/infra/redis.service.js'
 import {
   LocalDiskStorageProvider,
+  S3MediaStorageProvider,
   type MediaStorageProvider,
 } from './modules/media/media.storage.js'
 import {
   LocalPrivateDiskStorageProvider,
+  S3PrivateDocumentStorageProvider,
   type PrivateDocumentStorageProvider,
 } from './modules/media/privateDocument.storage.js'
 import { createOwnerListingsRouter } from './modules/owner-listings/ownerListings.routes.js'
@@ -138,19 +143,24 @@ export interface CreateAppOptions {
   paymentProvider?: PaymentGatewayProvider
   aiProvider?: AIProvider
   realtimeService?: RealtimeService
+  redisService?: RedisService
+  isShuttingDown?: () => boolean
   rateLimits?: RateLimiterOverrides & {
     searchMax?: number
+    bookingCreateMax?: number
     verifyMax?: number
     paymentMax?: number
     reportMax?: number
     supportMax?: number
     aiMax?: number
     growthMax?: number
+    adminMax?: number
   }
 }
 
 export interface CreatedAppBundle {
   app: Express
+  redisService: RedisService
   bookingService: BookingService
   paymentService: PaymentService
   refundService: RefundService
@@ -183,12 +193,38 @@ export interface CreatedAppBundle {
 export function createAppWithServices(options: CreateAppOptions = {}): CreatedAppBundle {
   const config = options.config ?? defaultEnv
   const prisma = options.prisma ?? defaultPrisma
-  const emailService = options.emailService ?? new EmailService(new NodemailerSmtpProvider(config))
+  const isShuttingDown = options.isShuttingDown ?? (() => false)
+  const redisService = options.redisService ?? new RedisService(config)
+  const emailService =
+    options.emailService ?? new EmailService(new NodemailerSmtpProvider(config), redisService)
   const uploadRootDir = path.resolve(process.cwd(), config.UPLOAD_DIR)
-  const mediaStorage = options.mediaStorage ?? new LocalDiskStorageProvider(uploadRootDir, '/uploads')
+  const mediaStorage: MediaStorageProvider =
+    options.mediaStorage ??
+    (config.STORAGE_PROVIDER === 's3'
+      ? new S3MediaStorageProvider({
+          region: config.S3_REGION,
+          bucket: config.S3_PUBLIC_BUCKET,
+          publicCdnUrl: config.S3_PUBLIC_CDN_URL || undefined,
+          endpoint: config.S3_ENDPOINT || undefined,
+          accessKeyId: config.S3_ACCESS_KEY_ID || undefined,
+          secretAccessKey: config.S3_SECRET_ACCESS_KEY || undefined,
+          forcePathStyle: config.S3_FORCE_PATH_STYLE,
+        })
+      : new LocalDiskStorageProvider(uploadRootDir, '/uploads'))
   const privateDocRootDir = path.resolve(process.cwd(), config.PRIVATE_UPLOAD_DIR)
-  const privateDocumentStorage =
-    options.privateDocumentStorage ?? new LocalPrivateDiskStorageProvider(privateDocRootDir)
+  const privateDocumentStorage: PrivateDocumentStorageProvider =
+    options.privateDocumentStorage ??
+    (config.STORAGE_PROVIDER === 's3'
+      ? new S3PrivateDocumentStorageProvider({
+          region: config.S3_REGION,
+          bucket: config.S3_PRIVATE_BUCKET,
+          signedUrlTtlSeconds: config.S3_SIGNED_URL_TTL_SECONDS,
+          endpoint: config.S3_ENDPOINT || undefined,
+          accessKeyId: config.S3_ACCESS_KEY_ID || undefined,
+          secretAccessKey: config.S3_SECRET_ACCESS_KEY || undefined,
+          forcePathStyle: config.S3_FORCE_PATH_STYLE,
+        })
+      : new LocalPrivateDiskStorageProvider(privateDocRootDir))
   const geocoder =
     options.geocoder ??
     new NominatimGeocodingProvider({
@@ -225,7 +261,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   })
 
   const realtimeService =
-    options.realtimeService ?? new RealtimeService({ prisma, jwtService, config })
+    options.realtimeService ?? new RealtimeService({ prisma, jwtService, config, redis: redisService })
   const availabilityService = new AvailabilityService({ prisma, config })
   const pricingService = new BookingPricingService()
   const paymentProvider = options.paymentProvider ?? new RazorpayPaymentGatewayProvider(config)
@@ -335,6 +371,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
     prisma,
     config,
     audit: auditService,
+    redis: redisService,
   })
   const aiService = new AIService({
     config,
@@ -477,20 +514,39 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   const authorize = createAuthorizeMiddleware(prisma)
   const authorizeRoles = (roles: Parameters<typeof authorize>) => authorize(...roles)
   const csrfProtection = createCsrfProtectionMiddleware(config)
-  const { otpIpLimiter, otpEmailLimiter } = createOtpRateLimiters(config, options.rateLimits)
-  const searchRateLimiter = createSearchRateLimiter(config, options.rateLimits)
-  const bookingVerifyRateLimiter = createBookingVerifyRateLimiter(config, options.rateLimits)
-  const paymentRateLimiter = createPaymentRateLimiter(config, options.rateLimits)
-  const reportRateLimiter = createReportRateLimiter(config, options.rateLimits)
-  const supportRateLimiter = createSupportRateLimiter(config, options.rateLimits)
-  const aiRateLimiter = createAIRateLimiter(config, options.rateLimits)
-  const growthRateLimiter = createGrowthRateLimiter(config, options.rateLimits)
+  const { otpIpLimiter, otpEmailLimiter } = createOtpRateLimiters(
+    config,
+    options.rateLimits,
+    redisService,
+  )
+  const searchRateLimiter = createSearchRateLimiter(config, options.rateLimits, redisService)
+  const bookingCreateRateLimiter = createBookingCreateRateLimiter(
+    config,
+    options.rateLimits,
+    redisService,
+  )
+  const bookingVerifyRateLimiter = createBookingVerifyRateLimiter(
+    config,
+    options.rateLimits,
+    redisService,
+  )
+  const paymentRateLimiter = createPaymentRateLimiter(config, options.rateLimits, redisService)
+  const reportRateLimiter = createReportRateLimiter(config, options.rateLimits, redisService)
+  const supportRateLimiter = createSupportRateLimiter(config, options.rateLimits, redisService)
+  const aiRateLimiter = createAIRateLimiter(config, options.rateLimits, redisService)
+  const growthRateLimiter = createGrowthRateLimiter(config, options.rateLimits, redisService)
+  const adminRateLimiter = createAdminRateLimiter(config, options.rateLimits, redisService)
 
   const app = express()
   app.disable('x-powered-by')
+  app.set('trust proxy', config.TRUST_PROXY)
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts:
+        config.NODE_ENV === 'production'
+          ? { maxAge: 31536000, includeSubDomains: true, preload: false }
+          : false,
     }),
   )
   app.use(requestLogger)
@@ -503,24 +559,86 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
   app.use(express.json({ limit: '256kb' }))
   app.use(cookieParser())
 
-  // Serve ONLY public listing images (/uploads). Private owner documents, support attachments,
-  // and dispute evidence live in PRIVATE_UPLOAD_DIR and are NEVER exposed via express.static.
-  app.use(
-    '/uploads',
-    express.static(mediaStorage.getRootDir(), {
-      dotfiles: 'deny',
-      index: false,
-      maxAge: '1d',
-      setHeaders: (res) => {
-        res.setHeader('X-Content-Type-Options', 'nosniff')
-        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+  // Serve ONLY local public listing images (/uploads) when STORAGE_PROVIDER=local.
+  // In production (STORAGE_PROVIDER=s3), public media is delivered via S3/CloudFront
+  // and private documents are NEVER exposed via express.static.
+  if (config.STORAGE_PROVIDER === 'local') {
+    app.use(
+      '/uploads',
+      express.static(mediaStorage.getRootDir(), {
+        dotfiles: 'deny',
+        index: false,
+        maxAge: '1d',
+        setHeaders: (res) => {
+          res.setHeader('X-Content-Type-Options', 'nosniff')
+          res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+        },
+      }),
+    )
+  }
+
+  // Liveness probes (fast process check — does not hit external dependencies)
+  const livenessHandler: express.RequestHandler = (_req, res) => {
+    res.status(200).json({
+      success: true,
+      data: {
+        status: 'alive',
+        brand: 'Parqorbit',
+        service: 'parqorbit-backend',
       },
-    }),
-  )
+    })
+  }
+  app.get('/health', livenessHandler)
+  app.get('/health/live', livenessHandler)
+
+  // Readiness probe (returns 503 during shutdown or when critical dependencies fail)
+  app.get('/health/ready', async (_req, res) => {
+    if (isShuttingDown()) {
+      res.status(503).json({
+        success: false,
+        data: {
+          status: 'shutting_down',
+          service: 'parqorbit-backend',
+        },
+      })
+      return
+    }
+
+    let dbStatus: 'connected' | 'disconnected' = 'disconnected'
+    try {
+      await prisma.$queryRaw`SELECT 1`
+      dbStatus = 'connected'
+    } catch {
+      dbStatus = 'disconnected'
+    }
+
+    const redisHealth = await redisService.ping()
+    const redisReady = !redisHealth.enabled || redisHealth.status === 'connected'
+    const isReady = dbStatus === 'connected' && redisReady
+
+    res.status(isReady ? 200 : 503).json({
+      success: isReady,
+      data: {
+        status: isReady ? 'ready' : 'not_ready',
+        brand: 'Parqorbit',
+        service: 'parqorbit-backend',
+        database: dbStatus,
+        redis: redisHealth.status,
+      },
+    })
+  })
 
   app.get('/api/v1/health', async (_req, res, next) => {
     try {
+      if (isShuttingDown()) {
+        res.status(503).json({
+          success: false,
+          data: { status: 'shutting_down', brand: 'Parqorbit', service: 'parqorbit-backend' },
+        })
+        return
+      }
       await prisma.$queryRaw`SELECT 1`
+      const redisHealth = await redisService.ping()
       res.status(200).json({
         success: true,
         data: {
@@ -528,11 +646,9 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
           brand: 'Parqorbit',
           service: 'parqorbit-backend',
           database: 'connected',
+          redis: redisHealth.status,
           paymentsEnabled: paymentProvider.isEnabled(),
-          paymentsMode: paymentProvider.getMode(),
-          routeEnabled: paymentProvider.isRouteEnabled(),
           aiEnabled: config.AI_ENABLED,
-          aiProvider: aiProviderRegistry.getActiveProvider().name,
         },
       })
     } catch (error) {
@@ -650,6 +766,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
       service: bookingService,
       authenticate,
       authorize,
+      bookingCreateRateLimiter,
     }),
   )
 
@@ -804,6 +921,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
       auditService,
       emailService,
       realtimeService,
+      adminRateLimiter,
     }),
   )
 
@@ -812,6 +930,7 @@ export function createAppWithServices(options: CreateAppOptions = {}): CreatedAp
 
   return {
     app,
+    redisService,
     bookingService,
     paymentService,
     refundService,

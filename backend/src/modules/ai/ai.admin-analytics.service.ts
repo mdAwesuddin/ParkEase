@@ -318,8 +318,14 @@ export class AIAdminAnalyticsService {
       ['SupportAndTrust', 'ActiveRiskFlags', data.metrics.supportAndTrust.activeRiskFlags],
     ]
 
+    const escapeCsvCell = (raw: string | number): string => {
+      const str = String(raw)
+      const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+      return `"${neutralized.replace(/"/g, '""')}"`
+    }
+
     const header = 'Domain,Metric,Value'
-    const body = rows.map(([d, m, v]) => `"${d}","${m}","${String(v).replace(/"/g, '""')}"`).join('\n')
+    const body = rows.map(([d, m, v]) => [escapeCsvCell(d), escapeCsvCell(m), escapeCsvCell(v)].join(',')).join('\n')
     return `${header}\n${body}\n`
   }
 

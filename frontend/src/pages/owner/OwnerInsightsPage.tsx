@@ -19,8 +19,8 @@ export function OwnerInsightsPage() {
               Demand, Revenue &amp; Smart Pricing Insights
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Authoritative Phase 5 earnings, real bay-hour occupancy, cold-start-safe demand
-              forecasts, and advisory pricing recommendations.
+              Verified earnings, real bay-hour occupancy, demand forecasts when sufficient history
+              is available, and advisory pricing recommendations.
             </p>
           </div>
           <Button asChild variant="outline" size="sm">

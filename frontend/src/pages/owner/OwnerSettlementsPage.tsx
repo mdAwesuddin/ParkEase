@@ -54,9 +54,9 @@ export function OwnerSettlementsPage() {
           <>
             {!data.routeEnabled && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                <strong>Automatic Settlements Not Configured:</strong> Razorpay Route is disabled in
-                this environment (`RAZORPAY_ROUTE_ENABLED=false`). Pending owner earnings remain
-                tracked in your auditable earnings ledger.
+                <strong>Automated Bank Transfers Pending Activation:</strong> Automated Razorpay
+                Route payouts are not yet enabled. Pending owner earnings remain securely tracked
+                in your earnings ledger for manual settlement.
               </div>
             )}
 

@@ -244,7 +244,7 @@ export function ParkingAssistant({
           <div className="flex items-center gap-2">
             {aiStatus && !aiStatus.aiEnabled ? (
               <Badge variant="amber" className="text-[11px]">
-                Grounded Policy Mode (AI Provider Off)
+                Verified Policy Mode
               </Badge>
             ) : (
               <Badge variant="teal" className="text-[11px]">

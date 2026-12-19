@@ -8,6 +8,7 @@ import {
 } from '@prisma/client'
 import type { AppEnv } from '../../config/env.js'
 import { AppError } from '../../utils/AppError.js'
+import type { RedisService } from '../infra/redis.service.js'
 import type { AdminAuditService } from '../trust-ops/audit.service.js'
 import {
   ALL_AI_FEATURES,
@@ -63,6 +64,7 @@ export class AIUsageService {
   private readonly prisma: PrismaClient
   private readonly config: AppEnv
   private readonly audit?: AdminAuditService
+  private readonly redis?: RedisService
   private readonly cache = new Map<string, CacheEntry<unknown>>()
   private readonly maxCacheEntries = 500
 
@@ -70,10 +72,12 @@ export class AIUsageService {
     prisma: PrismaClient
     config: AppEnv
     audit?: AdminAuditService
+    redis?: RedisService
   }) {
     this.prisma = deps.prisma
     this.config = deps.config
     this.audit = deps.audit
+    this.redis = deps.redis
   }
 
   private parseFeatureMap(raw: unknown): AIFeatureToggleMap {
@@ -359,7 +363,20 @@ export class AIUsageService {
     return entry.value as T
   }
 
-  setCached<T>(key: string, value: T, ttlSeconds: number): void {
+  async getCachedAsync<T>(key: string): Promise<T | null> {
+    const local = this.getCached<T>(key)
+    if (local !== null) return local
+    if (this.redis?.isConnected()) {
+      const remote = await this.redis.getJson<T>(`ai-cache:${key}`)
+      if (remote !== null) {
+        this.setCachedLocalOnly(key, remote, this.config.AI_CACHE_TTL_SECONDS)
+        return remote
+      }
+    }
+    return null
+  }
+
+  private setCachedLocalOnly<T>(key: string, value: T, ttlSeconds: number): void {
     if (this.cache.size >= this.maxCacheEntries) {
       const oldestKey = this.cache.keys().next().value
       if (oldestKey) {
@@ -370,6 +387,13 @@ export class AIUsageService {
       value,
       expiresAt: Date.now() + ttlSeconds * 1000,
     })
+  }
+
+  setCached<T>(key: string, value: T, ttlSeconds: number): void {
+    this.setCachedLocalOnly(key, value, ttlSeconds)
+    if (this.redis?.isConnected()) {
+      void this.redis.setJson(`ai-cache:${key}`, value, ttlSeconds)
+    }
   }
 
   clearCache(): void {

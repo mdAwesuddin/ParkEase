@@ -126,7 +126,7 @@ export function extractApiError(error: unknown): {
   }
   return {
     code: 'NETWORK_ERROR',
-    message: 'Unable to reach the Parqorbit server. Please verify the backend is running.',
+    message: 'Unable to connect to Parqorbit right now. Please check your connection and try again.',
   }
 }
 

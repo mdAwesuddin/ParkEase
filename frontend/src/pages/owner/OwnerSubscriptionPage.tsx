@@ -173,8 +173,8 @@ export function OwnerSubscriptionPage() {
               </p>
               <p>
                 Amount due: <strong>{formatInrPaise(pendingCheckout.amountPaise, pendingCheckout.currency)}</strong>.
-                Subscriptions are never activated until payment is verified on the backend via HMAC
-                signature or Razorpay webhook.
+                Your subscription will activate automatically as soon as payment confirmation is
+                received from Razorpay.
               </p>
               {pendingCheckout.shortUrl && (
                 <a

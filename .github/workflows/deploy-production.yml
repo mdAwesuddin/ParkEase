@@ -1,0 +1,123 @@
+name: Deploy Production (Controlled Promotion)
+
+# Production deployments are strictly gated by manual trigger + GitHub 'production'
+# environment required reviewers. Ordinary pull requests can NEVER deploy production.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Immutable Git SHA image tag previously verified in staging"
+        required: true
+        type: string
+      run_migrations:
+        description: "Run controlled one-off Prisma migrate deploy before rollout"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    name: Controlled Production Release
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.image_tag }}
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_PROD_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push immutable production backend image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.PROD_ECR_BACKEND_REPOSITORY }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" ./backend
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Create pre-release RDS safety snapshot before migrations
+        if: ${{ inputs.run_migrations }}
+        run: |
+          SNAPSHOT_ID="parqorbit-prod-pre-release-$(date -u +%Y%m%d%H%M%S)"
+          aws rds create-db-snapshot \
+            --db-instance-identifier "${{ vars.PROD_RDS_INSTANCE_ID }}" \
+            --db-snapshot-identifier "$SNAPSHOT_ID"
+          aws rds wait db-snapshot-completed --db-snapshot-identifier "$SNAPSHOT_ID"
+
+      - name: Run controlled one-off Prisma migrate deploy ECS task
+        if: ${{ inputs.run_migrations }}
+        env:
+          ECS_CLUSTER: ${{ vars.PROD_ECS_CLUSTER_NAME }}
+          TASK_DEF: ${{ vars.PROD_ECS_TASK_DEFINITION_FAMILY }}
+          SUBNETS: ${{ vars.PROD_ECS_PRIVATE_SUBNETS }}
+          SECURITY_GROUP: ${{ vars.PROD_ECS_SECURITY_GROUP_ID }}
+        run: |
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$ECS_CLUSTER" \
+            --launch-type FARGATE \
+            --task-definition "$TASK_DEF" \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" \
+            --overrides '{"containerOverrides":[{"name":"backend","command":["npx","prisma","migrate","deploy"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
+          EXIT_CODE=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN" --query 'tasks[0].containers[0].exitCode' --output text)
+          test "$EXIT_CODE" = "0"
+
+      - name: Roll out production ECS backend (circuit-breaker rollback enabled)
+        run: |
+          aws ecs update-service \
+            --cluster "${{ vars.PROD_ECS_CLUSTER_NAME }}" \
+            --service "${{ vars.PROD_ECS_SERVICE_NAME }}" \
+            --force-new-deployment
+          aws ecs wait services-stable \
+            --cluster "${{ vars.PROD_ECS_CLUSTER_NAME }}" \
+            --services "${{ vars.PROD_ECS_SERVICE_NAME }}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build & audit production frontend bundle
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.PROD_API_BASE_URL }}
+          VITE_PUBLIC_SITE_URL: ${{ vars.PROD_SITE_URL }}
+          VITE_SUPPORT_EMAIL: ${{ vars.PROD_SUPPORT_EMAIL }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Enforce zero placeholder/dev strings in production dist
+        run: node scripts/audit-production-content.mjs
+
+      - name: Sync production frontend to S3 & invalidate CloudFront
+        run: |
+          aws s3 sync frontend/dist/assets "s3://${{ vars.PROD_FRONTEND_S3_BUCKET }}/assets" --delete --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync frontend/dist "s3://${{ vars.PROD_FRONTEND_S3_BUCKET }}" --exclude "assets/*" --delete --cache-control "no-cache, no-store, must-revalidate"
+          aws cloudfront create-invalidation --distribution-id "${{ vars.PROD_CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/index.html" "/sitemap.xml" "/robots.txt"
+
+      - name: Post-deploy production health verification
+        run: |
+          curl -fsS "${{ vars.PROD_BACKEND_URL }}/health/live"
+          curl -fsS "${{ vars.PROD_BACKEND_URL }}/health/ready"
+          curl -fsS "${{ vars.PROD_SITE_URL }}/" | grep -qi "Parqorbit"

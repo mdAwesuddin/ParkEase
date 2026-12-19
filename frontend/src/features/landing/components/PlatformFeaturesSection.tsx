@@ -35,9 +35,9 @@ export function PlatformFeaturesSection() {
           </div>
           <div className="lg:col-span-5">
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Parqorbit is being developed module by module—starting with this interactive
-              public discovery experience and expanding into geospatial search, owner space
-              management, and booking workflows.
+              Parqorbit brings spatial discovery, real-time bay availability, digital QR gate
+              access, owner management tools, and AI-assisted search together in one unified
+              platform.
             </p>
           </div>
         </Reveal>

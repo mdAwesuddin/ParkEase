@@ -156,12 +156,12 @@ export function RazorpayPayButton({
       >
         <p className="font-bold flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          Razorpay Payments Disabled in Current Environment
+          Online Payment Checkout Temporarily Unavailable
         </p>
         <p>
-          Configure <code>PAYMENTS_ENABLED=true</code> with Razorpay Test/Live credentials in the
-          backend environment to collect <strong>{amountFormatted}</strong> via Razorpay Standard
-          Checkout.
+          Online payment collection for <strong>{amountFormatted}</strong> is currently disabled by
+          the platform operator. Please contact support or choose Pay After Parking where
+          supported.
         </p>
       </div>
     )

@@ -1,8 +1,10 @@
 import type { Server as HttpServer } from 'node:http'
-import { Role, type PrismaClient } from '@prisma/client'
+import { AccountStatus, Role, type PrismaClient } from '@prisma/client'
+import { createAdapter } from '@socket.io/redis-adapter'
 import { Server as SocketIOServer, type Socket } from 'socket.io'
 import type { AppEnv } from '../../config/env.js'
 import { logger } from '../../utils/logger.js'
+import type { RedisService } from '../infra/redis.service.js'
 import type { JwtService } from '../sessions/jwt.service.js'
 
 export type BookingRealtimeEventName =
@@ -81,14 +83,42 @@ interface AuthenticatedSocketData {
  */
 export class RealtimeService {
   private io: SocketIOServer | null = null
+  private adapterMode: 'memory' | 'redis' = 'memory'
   private readonly prisma: PrismaClient
   private readonly jwtService: JwtService
   private readonly config: AppEnv
+  private readonly redis?: RedisService
 
-  constructor(deps: { prisma: PrismaClient; jwtService: JwtService; config: AppEnv }) {
+  constructor(deps: {
+    prisma: PrismaClient
+    jwtService: JwtService
+    config: AppEnv
+    redis?: RedisService
+  }) {
     this.prisma = deps.prisma
     this.jwtService = deps.jwtService
     this.config = deps.config
+    this.redis = deps.redis
+  }
+
+  getAdapterMode(): 'memory' | 'redis' {
+    return this.adapterMode
+  }
+
+  async attachRedisAdapter(): Promise<boolean> {
+    if (!this.io || !this.redis || !this.redis.isEnabled()) {
+      return false
+    }
+    const pubClient = await this.redis.createDuplicateClient('socket-pub')
+    const subClient = await this.redis.createDuplicateClient('socket-sub')
+    if (!pubClient || !subClient) {
+      logger.warn('Socket.IO Redis adapter unavailable; remaining on single-node adapter')
+      return false
+    }
+    this.io.adapter(createAdapter(pubClient, subClient))
+    this.adapterMode = 'redis'
+    logger.info('Socket.IO Redis cross-instance adapter enabled')
+    return true
   }
 
   attach(httpServer: HttpServer): SocketIOServer {
@@ -102,10 +132,12 @@ export class RealtimeService {
         credentials: true,
       },
       path: '/socket.io',
+      pingInterval: 25_000,
+      pingTimeout: 20_000,
     })
 
-    // Authenticate every socket connection via Bearer JWT
-    io.use((socket, next) => {
+    // Authenticate every socket connection via Bearer JWT + live DB accountStatus & role check
+    io.use(async (socket, next) => {
       try {
         const authToken =
           (typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token : null) ??
@@ -120,9 +152,24 @@ export class RealtimeService {
         }
 
         const verified = this.jwtService.verifyAccessToken(authToken)
+        const user = await this.prisma.user.findUnique({
+          where: { id: verified.sub },
+          select: {
+            id: true,
+            accountStatus: true,
+            roles: { select: { role: true } },
+          },
+        })
+
+        if (!user || user.accountStatus !== AccountStatus.ACTIVE) {
+          next(new Error('ACCOUNT_INACTIVE'))
+          return
+        }
+
+        const liveRoles = user.roles.map((r) => r.role)
         const data: AuthenticatedSocketData = {
-          userId: verified.sub,
-          roles: verified.roles,
+          userId: user.id,
+          roles: liveRoles,
         }
         socket.data.auth = data
         next()
@@ -314,9 +361,15 @@ export class RealtimeService {
     })
   }
 
+  disconnectUserSockets(userId: string): void {
+    if (!this.io || !userId) return
+    this.io.in(`user:${userId}`).disconnectSockets(true)
+  }
+
   async close(): Promise<void> {
     if (!this.io) return
     await this.io.close()
     this.io = null
+    this.adapterMode = 'memory'
   }
 }

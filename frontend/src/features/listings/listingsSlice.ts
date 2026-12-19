@@ -1,5 +1,4 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { MOCK_PARKING_LISTINGS } from '@/data/mockListings'
 import type { ParkingListing } from '@/types/parking'
 
 export interface ListingsState {
@@ -10,8 +9,8 @@ export interface ListingsState {
 }
 
 const initialState: ListingsState = {
-  items: MOCK_PARKING_LISTINGS,
-  selectedListingId: MOCK_PARKING_LISTINGS[0]?.id ?? null,
+  items: [],
+  selectedListingId: null,
   hoveredListingId: null,
   quickViewListingId: null,
 }

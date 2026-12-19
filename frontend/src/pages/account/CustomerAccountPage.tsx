@@ -117,7 +117,7 @@ export function CustomerAccountPage() {
                 Driver Profile
               </CardTitle>
               <CardDescription>
-                Your CustomerProfile is linked 1:1 with your verified Parqorbit email.
+                Your driver profile is linked to your verified Parqorbit email address.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -133,7 +133,7 @@ export function CustomerAccountPage() {
                   <Label htmlFor="customer-display-name">Display Name</Label>
                   <Input
                     id="customer-display-name"
-                    placeholder="e.g. Alex Rivera"
+                    placeholder="Enter your display name"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     required

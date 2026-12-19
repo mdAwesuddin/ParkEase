@@ -1,53 +1,53 @@
-import type { FaqEntry, IllustrativeScenario } from '@/types/parking'
+import type { FaqEntry } from '@/types/parking'
 
 export const HOW_IT_WORKS_STEPS = [
   {
     step: '01',
     title: 'Search by Destination or Location',
     description:
-      'Enter a neighborhood, venue, or opt in to browser geolocation, then refine by arrival window and vehicle size.',
-    detail: 'Compare hourly rates, daily caps, height clearances, and EV amenities side by side.',
+      'Enter a city, neighborhood, landmark, or use your current location, then filter by arrival window, amenities, and vehicle type.',
+    detail: 'Compare verified INR hourly and daily rates, security features, and EV amenities side by side.',
   },
   {
     step: '02',
-    title: 'Explore Listings & Interactive Map',
+    title: 'Inspect Live Availability & Map Pins',
     description:
-      'Inspect space details, walking distance, and structure type with synchronized map price markers.',
-    detail: 'Filter for covered garages, ADA-accessible bays, or EV chargers in a single click.',
+      'Review space photos, operating hours, walking distance, and pricing details with interactive map discovery.',
+    detail: 'Filter for covered garages, CCTV-monitored facilities, accessible bays, or EV chargers in one click.',
   },
   {
     step: '03',
-    title: 'Reserve Ahead & Arrive Calmly',
+    title: 'Book Ahead & Enter with QR Pass',
     description:
-      'Review transparent booking summaries and access instructions before you leave, eliminating circling.',
-    detail: 'Live reservation checkout and digital pass issuance are scheduled for upcoming release phases.',
+      'Lock in your bay with a transparent price breakdown, complete checkout or pay after parking where supported, and show your QR code at entry.',
+    detail: 'Track live parking sessions, receipts, and support tickets directly from your Parqorbit account.',
   },
 ] as const
 
 export const CUSTOMER_BENEFITS = [
   {
-    title: 'Upfront Price Comparisons',
+    title: 'Transparent Upfront Pricing',
     description:
-      'See sample hourly rates alongside daily maximums before you commit, so there are no gate-side pricing surprises.',
-    tag: 'Transparent Rates',
+      'See exact INR hourly rates, daily caps, and applicable coupon discounts before you confirm your booking.',
+    tag: 'Clear Pricing',
   },
   {
-    title: 'Vehicle & Clearance Matching',
+    title: 'Vehicle Compatibility Matching',
     description:
-      'Filter options for compact cars, tall SUVs, motorcycles, or electric vehicles so every bay fits your vehicle specifications.',
+      'Filter options for two-wheelers, hatchbacks, sedans, SUVs, electric vehicles, or commercial vehicles so every space fits your vehicle.',
     tag: 'Right-Sized Bays',
   },
   {
-    title: 'Synchronized Map Discovery',
+    title: 'Interactive Map & Smart Search',
     description:
-      'Switch effortlessly between rich listing cards and spatial price pins to gauge walking distance to your exact destination.',
+      'Switch smoothly between listing cards, interactive maps, and plain-language search to compare proximity and pricing.',
     tag: 'Spatial Clarity',
   },
   {
-    title: 'EV & Accessibility Filters',
+    title: 'Verified Facilities & Digital QR Entry',
     description:
-      'Surface covered structures, EV wall connectors, step-free entrances, and 24/7 monitored facilities without digging through fine print.',
-    tag: 'Essential Amenities',
+      'Every published space undergoes moderation review, and confirmed bookings generate a unique QR pass for smooth gate check-in.',
+    tag: 'Trusted Access',
   },
 ] as const
 
@@ -55,150 +55,89 @@ export const PLATFORM_FEATURES = [
   {
     title: 'Interactive Spatial Search',
     description:
-      'Modular map architecture supporting zoom, pan, and instant synchronization between parking cards and price markers—ready for OpenStreetMap & PostGIS geospatial queries.',
+      'Explore nearby approved parking listings on an interactive map with distance sorting, radius filtering, and natural-language search.',
     category: 'Discovery',
   },
   {
-    title: 'Flexible Time-Window Filtering',
+    title: 'Real-Time Availability & Holds',
     description:
-      'Plan short urban errands, full workdays, or multi-day airport stays with automatic duration-based cost previews.',
-    category: 'Planning',
+      'Capacity-checked reservations verify bay availability for your chosen time window and vehicle type before confirmation.',
+    category: 'Booking Engine',
   },
   {
-    title: 'EV-Ready Infrastructure Tags',
+    title: 'EV & Security Amenity Filters',
     description:
-      'Clear labeling for electric vehicle charging hubs, connector availability, and indoor lounge amenities.',
+      'Quickly identify covered garages, EV charging stations, CCTV monitoring, security guards, and 24/7 accessible facilities.',
     category: 'Mobility',
   },
   {
-    title: 'Structured Owner Listings',
+    title: 'Structured Owner Management',
     description:
-      'Purpose-built workflows for commercial garages, office decks, and residential courtyards to define schedules, clearances, and pricing rules.',
-    category: 'Supply Tools',
+      'Dedicated tools for commercial garages and property owners to configure vehicle pricing, operating schedules, promotions, and gate check-ins.',
+    category: 'Owner Tools',
   },
   {
-    title: 'Dedicated User & Owner Portals',
+    title: 'Dedicated Driver & Owner Portals',
     description:
-      'Clean separation between driver booking workflows and property owner listing management as platform modules roll out.',
-    category: 'Architecture',
+      'Clean separation between customer reservations, rewards, and support workflows versus owner operations, insights, and earnings.',
+    category: 'Experience',
   },
   {
-    title: 'Privacy-Respecting Location Lookup',
+    title: 'Privacy-First Location Lookup',
     description:
-      'Browser geolocation is requested strictly on explicit user click—never tracked in the background.',
+      'Browser location is requested only when you explicitly click Current Location—never tracked silently in the background.',
     category: 'Trust & Privacy',
   },
 ] as const
 
-/**
- * Illustrative user-story perspectives demonstrating intended Parqorbit workflows.
- * Explicitly presented as sample design scenarios, not testimonials from real customers.
- */
-export const ILLUSTRATIVE_SCENARIOS: IllustrativeScenario[] = [
-  {
-    id: 'scenario-commuter',
-    role: 'driver',
-    personaTitle: 'Downtown Commuter Scenario',
-    contextLabel: 'Illustrative Driver Perspective',
-    scenarioQuote:
-      '“Comparing clearance height and daily max rates before heading into the financial district removes the usual 15-minute morning search for a covered bay.”',
-    keyNeed: 'Fast destination search + daily cap transparency',
-  },
-  {
-    id: 'scenario-ev-driver',
-    role: 'driver',
-    personaTitle: 'EV Urban Errand Scenario',
-    contextLabel: 'Illustrative Driver Perspective',
-    scenarioQuote:
-      '“Being able to filter specifically for covered EV charging hubs near Midtown meetings lets me combine parking and charging in one predictable stop.”',
-    keyNeed: 'EV vehicle filter + amenity badges',
-  },
-  {
-    id: 'scenario-traveler',
-    role: 'driver',
-    personaTitle: 'Multi-Day Airport Trip Scenario',
-    contextLabel: 'Illustrative Driver Perspective',
-    scenarioQuote:
-      '“Seeing skybridge access, walking minutes, and multi-day rate caps in one card view makes planning an early morning departure much calmer.”',
-    keyNeed: 'Date-range pricing preview + access notes',
-  },
-  {
-    id: 'scenario-office-owner',
-    role: 'owner',
-    personaTitle: 'Mixed-Use Building Manager Scenario',
-    contextLabel: 'Illustrative Owner Perspective',
-    scenarioQuote:
-      '“Our building deck sits largely quiet after 6 PM and on weekends. Listing off-peak slots with clear clearance rules turns idle space into an organized neighborhood asset.”',
-    keyNeed: 'Schedule-based inventory controls',
-  },
-  {
-    id: 'scenario-courtyard-owner',
-    role: 'owner',
-    personaTitle: 'Waterfront Property Partner Scenario',
-    contextLabel: 'Illustrative Owner Perspective',
-    scenarioQuote:
-      '“Having a dedicated owner portal separate from driver booking keeps pricing updates, access instructions, and space specifications easy to maintain.”',
-    keyNeed: 'Dedicated Owner Portal workflow',
-  },
-  {
-    id: 'scenario-garage-operator',
-    role: 'owner',
-    personaTitle: 'Boutique Garage Operator Scenario',
-    contextLabel: 'Illustrative Owner Perspective',
-    scenarioQuote:
-      '“Clear listing photography, EV tags, and map pins help drivers discover modern indoor structures tucked just a block off busy avenues.”',
-    keyNeed: 'High-craft marketplace presentation',
-  },
-]
-
 export const FAQ_ITEMS: FaqEntry[] = [
   {
-    id: 'faq-demo-data',
+    id: 'faq-live-inventory',
     audience: 'drivers',
-    question: 'Are the parking spaces shown on this page live, bookable inventory?',
+    question: 'Are the parking spaces shown on Parqorbit verified and bookable?',
     answer:
-      'No. This Phase 1 release is an interactive public marketplace preview powered by local demonstration data. Live space inventory, real-time booking confirmation, and backend reservation services will be introduced in subsequent development phases.',
+      'Yes. Parqorbit displays only administrator-approved parking listings submitted by registered space owners. Availability and INR pricing are checked in real time when you select your parking window.',
   },
   {
     id: 'faq-location',
     audience: 'drivers',
     question: 'How does the "Current Location" search button work?',
     answer:
-      'Browser geolocation is only requested when you explicitly click the Current Location button and grant permission in your browser. In Phase 1, your coordinates are used locally to center the demonstration search experience without sending data to paid external APIs.',
+      'Browser geolocation is requested strictly when you click Current Location and grant permission in your browser. Your coordinates are used to find nearby approved parking listings sorted by distance.',
   },
   {
     id: 'faq-vehicle-types',
     audience: 'drivers',
     question: 'Why should I select my vehicle type when searching?',
     answer:
-      'Urban garages vary significantly in ceiling clearance, bay width, and charging hardware. Selecting Compact, Sedan, SUV, EV, or Motorcycle filters sample listings to those configured for your vehicle profile.',
+      'Parking facilities maintain separate capacities and rates for two-wheelers, hatchbacks, sedans, SUVs, electric vehicles, and commercial vehicles. Selecting your vehicle type ensures accurate availability and pricing.',
   },
   {
-    id: 'faq-map',
+    id: 'faq-qr-entry',
     audience: 'drivers',
-    question: 'How does the interactive map preview connect to the parking list?',
+    question: 'How do I enter the parking facility after booking?',
     answer:
-      'Hovering over or selecting any parking card highlights its corresponding price pin on the map, and clicking a map marker brings that space into focus. The map module is built behind a clean interface so it can seamlessly transition to Leaflet and OpenStreetMap with PostGIS geo-queries in Phase 2.',
+      'Once your booking is confirmed, open My Bookings to view your digital QR entry pass and booking reference. Present the QR code to the facility operator at check-in.',
   },
   {
     id: 'faq-owner-list',
     audience: 'owners',
-    question: 'Who can list parking spaces on Parqorbit once owner onboarding launches?',
+    question: 'Who can list parking spaces on Parqorbit?',
     answer:
-      'Parqorbit is being designed for commercial garage operators, mixed-use residential and office buildings, event venues, and authorized private lot owners looking to publish unused parking capacity on defined schedules.',
+      'Commercial garage operators, mixed-use residential and office buildings, event venues, and authorized private lot owners can register through Owner Login, complete verification, and submit spaces for approval.',
   },
   {
     id: 'faq-owner-estimator',
     audience: 'owners',
-    question: 'Are the numbers in the Owner Revenue Estimator guaranteed earnings?',
+    question: 'Are the numbers in the Owner Earnings Planning Calculator guaranteed?',
     answer:
-      'No. The estimator is strictly an illustrative planning calculator that multiplies your chosen space count, sample daily rate, and active days per month. Actual occupancy, pricing, and local regulations vary by market.',
+      'No. The calculator multiplies your chosen space count, daily rate, and active days per month purely for planning purposes. Actual earnings depend on bookings, pricing, taxes, and configured platform fees.',
   },
   {
     id: 'faq-owner-login',
     audience: 'owners',
     question: 'What is the difference between User Login and Owner Login?',
     answer:
-      'User Login is dedicated to drivers searching and managing upcoming reservations, while Owner Login routes property partners to listing and space-management tools. Both login views are prepared in Phase 1 ahead of backend authentication integration.',
+      'User Login is for drivers searching, booking, and managing parking reservations, while Owner Login opens the owner workspace for listing management, QR gate check-in, analytics, and earnings.',
   },
 ]

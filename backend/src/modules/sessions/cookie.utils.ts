@@ -11,23 +11,29 @@ export function generateCsrfToken(): string {
 }
 
 export function getRefreshCookieOptions(config: AppEnv, maxAgeMs: number): CookieOptions {
-  const isProd = config.NODE_ENV === 'production'
+  const sameSite = config.COOKIE_SAME_SITE
+  const secure = config.NODE_ENV === 'production' || sameSite === 'none'
+  const domain = config.COOKIE_DOMAIN.trim() || undefined
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
+    secure,
+    sameSite,
     path: '/api/v1/auth',
+    ...(domain ? { domain } : {}),
     maxAge: maxAgeMs,
   }
 }
 
 export function getCsrfCookieOptions(config: AppEnv, maxAgeMs: number): CookieOptions {
-  const isProd = config.NODE_ENV === 'production'
+  const sameSite = config.COOKIE_SAME_SITE
+  const secure = config.NODE_ENV === 'production' || sameSite === 'none'
+  const domain = config.COOKIE_DOMAIN.trim() || undefined
   return {
     httpOnly: false,
-    secure: isProd,
-    sameSite: 'lax',
+    secure,
+    sameSite,
     path: '/',
+    ...(domain ? { domain } : {}),
     maxAge: maxAgeMs,
   }
 }
@@ -45,17 +51,21 @@ export function setAuthCookies(
 }
 
 export function clearAuthCookies(res: Response, config: AppEnv): void {
-  const isProd = config.NODE_ENV === 'production'
+  const sameSite = config.COOKIE_SAME_SITE
+  const secure = config.NODE_ENV === 'production' || sameSite === 'none'
+  const domain = config.COOKIE_DOMAIN.trim() || undefined
   res.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
+    secure,
+    sameSite,
     path: '/api/v1/auth',
+    ...(domain ? { domain } : {}),
   })
   res.clearCookie(CSRF_COOKIE_NAME, {
     httpOnly: false,
-    secure: isProd,
-    sameSite: 'lax',
+    secure,
+    sameSite,
     path: '/',
+    ...(domain ? { domain } : {}),
   })
 }

@@ -93,7 +93,7 @@ export function AdminCustomerDetailPage() {
             </Card>
             <Card>
               <CardContent className="p-4 space-y-1 text-xs">
-                <p className="text-slate-400">Captured Payments (Phase 5)</p>
+                <p className="text-slate-400">Captured Payments</p>
                 <p className="font-heading text-xl font-extrabold text-emerald-700">
                   {customer.paymentSummary.capturedTotalFormatted}
                 </p>

@@ -8,7 +8,7 @@ export function UserLoginPage() {
       portalTag="Driver Account"
       heading="Sign in with your email"
       subheading="Enter your email address to receive a 6-digit verification code. New driver accounts are created automatically upon verification."
-      emailPlaceholder="driver@example.com"
+      emailPlaceholder="you@domain.com"
       submitLabel="Send Verification Code"
       redirectPath="/account"
       sideTitle="Urban parking planned before you turn the key."
@@ -19,7 +19,11 @@ export function UserLoginPage() {
         'Protected by single-use 6-digit codes and HttpOnly refresh sessions',
       ]}
       sideImage="/images/garage-downtown.jpg"
-      infoNote="Local dev tip: OTP emails are delivered to your local Mailpit inbox (http://localhost:8025). Never share verification codes."
+      infoNote={
+        import.meta.env.DEV
+          ? 'Development notice: OTP emails are routed to the local Mailpit inbox (http://localhost:8025). Never share verification codes.'
+          : 'Enter the 6-digit verification code sent to your email address. Never share verification codes with anyone.'
+      }
       footerExtra={
         <p className="text-center text-sm text-slate-600">
           Managing a parking facility or private space?{' '}

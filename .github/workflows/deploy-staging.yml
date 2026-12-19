@@ -1,0 +1,101 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Build, Migrate & Deploy Staging
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push immutable backend image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.ECR_BACKEND_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" ./backend
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Run controlled one-off Prisma migrate deploy ECS task
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          TASK_DEF: ${{ vars.ECS_TASK_DEFINITION_FAMILY }}
+          SUBNETS: ${{ vars.ECS_PRIVATE_SUBNETS }}
+          SECURITY_GROUP: ${{ vars.ECS_SECURITY_GROUP_ID }}
+        run: |
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "$ECS_CLUSTER" \
+            --launch-type FARGATE \
+            --task-definition "$TASK_DEF" \
+            --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" \
+            --overrides '{"containerOverrides":[{"name":"backend","command":["npx","prisma","migrate","deploy"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN"
+          EXIT_CODE=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$TASK_ARN" --query 'tasks[0].containers[0].exitCode' --output text)
+          test "$EXIT_CODE" = "0"
+
+      - name: Update staging ECS backend service and wait for stability
+        run: |
+          aws ecs update-service \
+            --cluster "${{ vars.ECS_CLUSTER_NAME }}" \
+            --service "${{ vars.ECS_SERVICE_NAME }}" \
+            --force-new-deployment
+          aws ecs wait services-stable \
+            --cluster "${{ vars.ECS_CLUSTER_NAME }}" \
+            --services "${{ vars.ECS_SERVICE_NAME }}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build & verify staging frontend bundle
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+          VITE_PUBLIC_SITE_URL: ${{ vars.STAGING_SITE_URL }}
+          VITE_SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Audit production bundle content before upload
+        run: node scripts/audit-production-content.mjs
+
+      - name: Sync static frontend assets to S3 & invalidate CloudFront
+        run: |
+          aws s3 sync frontend/dist/assets "s3://${{ vars.FRONTEND_S3_BUCKET }}/assets" --delete --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync frontend/dist "s3://${{ vars.FRONTEND_S3_BUCKET }}" --exclude "assets/*" --delete --cache-control "no-cache, no-store, must-revalidate"
+          aws cloudfront create-invalidation --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/index.html" "/sitemap.xml" "/robots.txt"
+
+      - name: Run staging health & smoke verification
+        run: |
+          curl -fsS "${{ vars.STAGING_BACKEND_URL }}/health/live"
+          curl -fsS "${{ vars.STAGING_BACKEND_URL }}/health/ready"
+          curl -fsS "${{ vars.STAGING_SITE_URL }}/" | grep -qi "Parqorbit"

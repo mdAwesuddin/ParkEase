@@ -20,7 +20,7 @@ export function AdminDisputesPage() {
   return (
     <AdminLayout
       title="Booking Dispute Management"
-      subtitle="Investigate booking access, duration, overtime, and billing disputes with linked Phase 4 sessions and Phase 5 payment records."
+      subtitle="Investigate booking access, duration, overtime, and billing disputes with linked parking sessions and payment records."
     >
       {data?.summary && (
         <div className="grid grid-cols-3 gap-3">

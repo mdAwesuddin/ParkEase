@@ -14,10 +14,12 @@ export function notFoundHandler(_req: Request, res: Response): void {
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
+  const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       success: false,
@@ -25,6 +27,7 @@ export function errorHandler(
         code: err.code,
         message: err.message,
         ...(err.details ? { details: err.details } : {}),
+        ...(requestId ? { requestId } : {}),
       },
     })
     return
@@ -36,12 +39,17 @@ export function errorHandler(
       error: {
         code: 'FORBIDDEN',
         message: 'Cross-origin request denied.',
+        ...(requestId ? { requestId } : {}),
       },
     })
     return
   }
 
   logger.error('Unhandled application error', {
+    requestId,
+    method: req.method,
+    path: req.path,
+    errorName: err instanceof Error ? err.name : 'UnknownError',
     errorMessage: err instanceof Error ? err.message : 'Unknown error',
   })
 
@@ -50,6 +58,7 @@ export function errorHandler(
     error: {
       code: 'INTERNAL_ERROR',
       message: 'An unexpected error occurred.',
+      ...(requestId ? { requestId } : {}),
     },
   })
 }

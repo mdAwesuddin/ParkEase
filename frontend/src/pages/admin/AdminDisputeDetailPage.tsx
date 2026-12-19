@@ -65,7 +65,7 @@ export function AdminDisputeDetailPage() {
       }).unwrap()
       setFeedback(
         wantsRefund
-          ? 'Dispute resolved and authorized refund initiated via Phase 5 RefundService.'
+          ? 'Dispute resolved and authorized refund initiated via the payments service.'
           : `Dispute marked as ${status}.`,
       )
       setResolutionSummary('')
@@ -77,7 +77,7 @@ export function AdminDisputeDetailPage() {
   return (
     <AdminLayout
       title={dispute ? `Dispute ${dispute.disputeReference}` : 'Booking Dispute Case'}
-      subtitle="Review booking session, payment history, private evidence, and resolve safely via Phase 5 payment services."
+      subtitle="Review booking session, payment history, private evidence, and resolve disputes with verified refund controls."
       actions={
         <Button size="sm" variant="outline" asChild>
           <Link to="/admin/disputes">
@@ -161,10 +161,10 @@ export function AdminDisputeDetailPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Linked Phase 5 Payments &amp; Obligations</CardTitle>
+                <CardTitle className="text-base">Linked Payments &amp; Obligations</CardTitle>
                 <CardDescription>
-                  Dispute refunds strictly execute through Phase 5 RefundService with provider
-                  verification and idempotency.
+                  Dispute refunds execute through the verified refund workflow with payment provider
+                  confirmation and idempotency protection.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
@@ -292,7 +292,7 @@ export function AdminDisputeDetailPage() {
               <CardHeader>
                 <CardTitle className="text-base">Resolve or Dismiss Dispute</CardTitle>
                 <CardDescription>
-                  Optional refund triggers call the existing Phase 5 Razorpay RefundService cleanly.
+                  Optional refund actions trigger the verified Razorpay refund workflow.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
@@ -308,8 +308,8 @@ export function AdminDisputeDetailPage() {
                   >
                     <option value="NO_FINANCIAL_ADJUSTMENT">No Financial Adjustment</option>
                     <option value="OBLIGATION_UPHELD">Payment Obligation Upheld</option>
-                    <option value="PARTIAL_REFUND_INITIATED">Initiate Partial Refund (Phase 5)</option>
-                    <option value="REFUND_INITIATED">Initiate Full Refund (Phase 5)</option>
+                    <option value="PARTIAL_REFUND_INITIATED">Initiate Partial Refund</option>
+                    <option value="REFUND_INITIATED">Initiate Full Refund</option>
                   </select>
                   {(resolutionOutcome === 'REFUND_INITIATED' ||
                     resolutionOutcome === 'PARTIAL_REFUND_INITIATED') && (

@@ -1285,6 +1285,9 @@ export class OwnerAndCustomerManagementService {
       })
     }
 
+    // Immediately terminate active real-time connections for the suspended account
+    this.realtimeService.disconnectUserSockets(user.id)
+
     return {
       userId: updated.id,
       accountStatus: updated.accountStatus,

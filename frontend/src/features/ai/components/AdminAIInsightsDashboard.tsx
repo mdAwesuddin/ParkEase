@@ -123,7 +123,7 @@ export function AdminAIInsightsDashboard() {
                 Advisory Platform Summary (Aggregated • Zero PII)
               </h2>
               <Badge variant={insights.aiEnhanced ? 'teal' : 'neutral'} className="text-[10px]">
-                {insights.aiEnhanced ? `AI (${insights.providerUsed})` : 'Deterministic Summary'}
+                {insights.aiEnhanced ? `AI (${insights.providerUsed})` : 'Metrics Summary'}
               </Badge>
             </div>
             <p className="text-sm text-slate-700 leading-relaxed">{insights.summary}</p>

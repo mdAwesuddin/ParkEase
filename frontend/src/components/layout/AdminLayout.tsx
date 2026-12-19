@@ -185,7 +185,7 @@ export function AdminLayout({
             <span className="hidden sm:inline text-xs font-medium text-slate-500">
               {user?.email}
             </span>
-            <Badge variant="default">ADMIN RBAC</Badge>
+            <Badge variant="default">Administrator</Badge>
             <Button
               variant="outline"
               size="sm"

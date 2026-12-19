@@ -579,7 +579,7 @@ export class BookingService {
           status: paymentInit.paymentStatus,
           dueAt: isUpfront ? holdExpiresAt : input.endTime,
           notes: isUpfront
-            ? 'Upfront payment pending verified gateway confirmation (Phase 5).'
+            ? 'Upfront payment pending verified gateway confirmation.'
             : 'Payable after parking completion based on final check-out calculation.',
         },
       })

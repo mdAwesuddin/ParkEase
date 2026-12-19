@@ -1,7 +1,8 @@
 import { Role } from '@prisma/client'
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { validateBody, validateQuery } from '../../middlewares/validate.js'
+import { AppError } from '../../utils/AppError.js'
 import { createImageUploadMiddleware } from '../media/media.upload.js'
 import {
   createListingSchema,
@@ -125,7 +126,15 @@ export function createOwnerListingsRouter(deps: {
     uploadSingleImage,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const altText = typeof req.body?.altText === 'string' ? req.body.altText : undefined
+        const parsedAltText = z.string().trim().max(240).optional().safeParse(
+          typeof req.body?.altText === 'string' && req.body.altText.trim() !== ''
+            ? req.body.altText
+            : undefined,
+        )
+        if (!parsedAltText.success) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Image alt text must be 240 characters or fewer.')
+        }
+        const altText = parsedAltText.data
         const image = await deps.service.uploadImage(
           req.auth!.userId,
           String(req.params.id ?? ''),

@@ -10,10 +10,10 @@ import { formatCurrency } from '@/lib/utils'
 
 export function BecomeOwnerSection() {
   const [spaceCount, setSpaceCount] = useState(4)
-  const [dailyRate, setDailyRate] = useState(18)
-  const [activeDays, setActiveDays] = useState(16)
+  const [dailyRate, setDailyRate] = useState(250)
+  const [activeDays, setActiveDays] = useState(18)
 
-  const illustrativeMonthlyTotal = spaceCount * dailyRate * activeDays
+  const estimatedMonthlyTotal = spaceCount * dailyRate * activeDays
 
   return (
     <section
@@ -97,15 +97,15 @@ export function BecomeOwnerSection() {
                   </div>
                   <div>
                     <h3 className="font-heading text-base font-bold text-white">
-                      Illustrative Revenue Estimator
+                      Owner Earnings Planning Calculator
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Simple scenario calculator for planning
+                      Estimate potential monthly revenue based on your own pricing inputs
                     </p>
                   </div>
                 </div>
                 <Badge variant="amber" className="bg-amber-500/15 text-amber-300 border-amber-400/25">
-                  Not Guaranteed
+                  Estimate Only
                 </Badge>
               </div>
 
@@ -129,24 +129,24 @@ export function BecomeOwnerSection() {
 
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-300 font-medium">Sample Daily Rate per Space</span>
+                    <span className="text-slate-300 font-medium">Estimated Daily Rate per Space</span>
                     <span className="font-heading font-bold text-white tabular-nums">
                       {formatCurrency(dailyRate)} / day
                     </span>
                   </div>
                   <Slider
                     value={[dailyRate]}
-                    min={6}
-                    max={45}
-                    step={1}
+                    min={50}
+                    max={1500}
+                    step={25}
                     onValueChange={([v]) => setDailyRate(v)}
-                    aria-label="Sample daily rate per space"
+                    aria-label="Estimated daily rate per space"
                   />
                 </div>
 
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-300 font-medium">Hypothetical Active Days / Month</span>
+                    <span className="text-slate-300 font-medium">Expected Active Days / Month</span>
                     <span className="font-heading font-bold text-white tabular-nums">
                       {activeDays} days
                     </span>
@@ -157,7 +157,7 @@ export function BecomeOwnerSection() {
                     max={30}
                     step={1}
                     onValueChange={([v]) => setActiveDays(v)}
-                    aria-label="Hypothetical active days per month"
+                    aria-label="Expected active days per month"
                   />
                 </div>
               </div>
@@ -165,11 +165,11 @@ export function BecomeOwnerSection() {
               {/* Smoothly Tweened Arithmetic Output */}
               <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Illustrative Gross Monthly Scenario
+                  Estimated Gross Monthly Revenue
                 </p>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <AnimatedCurrency
-                    value={illustrativeMonthlyTotal}
+                    value={estimatedMonthlyTotal}
                     className="font-heading text-3xl sm:text-4xl font-extrabold text-teal-300"
                   />
                   <span className="text-xs text-slate-400 tabular-nums">
@@ -181,10 +181,9 @@ export function BecomeOwnerSection() {
               <div className="flex items-start gap-2.5 text-xs text-slate-400 leading-relaxed">
                 <Info className="h-4 w-4 shrink-0 text-brand-amber mt-0.5" />
                 <span>
-                  This calculator performs basic arithmetic on your selected inputs for
-                  illustrative planning only. It does not account for occupancy variability,
-                  taxes, platform fees, or local permits and does not represent guaranteed
-                  owner earnings.
+                  This calculator multiplies your selected inputs for planning purposes only.
+                  Actual earnings depend on real occupancy, local demand, applicable taxes,
+                  configured platform commission, and facility operating hours.
                 </span>
               </div>
             </div>

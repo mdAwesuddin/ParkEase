@@ -194,7 +194,7 @@ export function OwnerPromotionsPage() {
             <GrowthMetricCard
               label="Owner Net Earnings"
               value={formatInrPaise(growthData.financials.netEarningsPaise)}
-              subtext="Phase 5 verified ledger"
+              subtext="Verified earnings ledger"
             />
             <GrowthMetricCard
               label="Featured Slots Remaining"

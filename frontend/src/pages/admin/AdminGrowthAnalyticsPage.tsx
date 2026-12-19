@@ -50,7 +50,7 @@ export function AdminGrowthAnalyticsPage() {
   return (
     <AdminLayout
       title="Growth Analytics & Business Intelligence"
-      subtitle="Backend-aggregated customer acquisition, conversion, Phase 5 captured revenue, referrals, and owner subscription analytics."
+      subtitle="Platform-aggregated customer acquisition, conversion, captured revenue, referrals, and owner subscription analytics."
       actions={
         <Button size="sm" variant="outline" onClick={() => void handleExportCsv()}>
           <Download className="h-4 w-4 text-brand-teal" />

@@ -67,7 +67,7 @@ export function AdminPortalPage() {
   return (
     <AdminLayout
       title="Parqorbit Administration Portal"
-      subtitle="Live database ADMIN role verified. Monitor marketplace trust, owner verification, bookings, finances, and operations."
+      subtitle="Monitor marketplace trust, owner verification, bookings, finances, and operations."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -111,7 +111,7 @@ export function AdminPortalPage() {
       ) : isError || !data || !summary ? (
         <Card>
           <CardContent className="p-8 text-center text-sm text-red-600">
-            Backend ADMIN authorization check failed or overview could not be loaded.
+            Unable to load the administration overview. Please verify your permissions or try again.
           </CardContent>
         </Card>
       ) : (
@@ -119,7 +119,7 @@ export function AdminPortalPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-teal/25 bg-brand-teal-soft px-4 py-3 text-xs font-semibold text-brand-navy">
             <span className="inline-flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-brand-teal" />
-              Live DB role verification active ({data.roles.join(', ')})
+              Active Administrator Session ({data.roles.join(', ')})
             </span>
             <span className="text-slate-600">
               Total registered accounts: <strong>{summary.totalUsers}</strong>
@@ -279,7 +279,7 @@ export function AdminPortalPage() {
             })}
           </div>
           <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-            <span>Financial controls remain governed by Phase 5 payment services.</span>
+            <span>Financial controls are governed by verified payment and settlement records.</span>
             <Link
               to="/admin/audit-logs"
               className="font-semibold text-brand-teal hover:underline inline-flex items-center gap-1"

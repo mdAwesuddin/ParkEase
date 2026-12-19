@@ -1,23 +1,12 @@
-import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, MapPin, ShieldCheck } from 'lucide-react'
+import { ArrowRight, HelpCircle, Mail, MapPin, ShieldCheck } from 'lucide-react'
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 
 const CURRENT_YEAR = new Date().getFullYear()
+const SUPPORT_EMAIL = (import.meta.env.VITE_SUPPORT_EMAIL as string | undefined)?.trim() || ''
 
 export function Footer() {
-  const [email, setEmail] = useState('')
-  const [subscribed, setSubscribed] = useState(false)
-
-  const handleUpdatesSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!email.trim()) return
-    setSubscribed(true)
-    setEmail('')
-  }
-
   return (
     <footer className="bg-surface-darker text-slate-300 border-t border-slate-800/80">
       <div className="container py-16 lg:py-20">
@@ -28,14 +17,14 @@ export function Footer() {
               <BrandLogo variant="light" />
             </Link>
             <p className="text-sm leading-relaxed text-slate-400 max-w-sm">
-              Parqorbit is a parking marketplace built to connect urban drivers with
-              well-maintained garages, EV hubs, and private property spaces.
+              Parqorbit connects urban drivers with verified parking facilities, EV hubs, and
+              private property spaces through transparent availability and booking tools.
             </p>
             <div className="inline-flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5 text-xs text-slate-400 max-w-sm">
               <ShieldCheck className="h-4 w-4 shrink-0 text-brand-teal mt-0.5" />
               <span>
-                Phase 1 Interactive Preview: Listings, rates, and estimators shown on this
-                site use local demonstration data.
+                All published parking listings are reviewed before going live, and bookings
+                include digital QR access and dedicated support workflows.
               </span>
             </div>
           </div>
@@ -47,29 +36,29 @@ export function Footer() {
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <a href="/#find-parking" className="hover:text-white transition-colors">
+                <Link to="/search" className="hover:text-white transition-colors">
                   Find Parking
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="/#featured-locations" className="hover:text-white transition-colors">
-                  Featured Districts
-                </a>
+                <Link to="/offers" className="hover:text-white transition-colors">
+                  Offers &amp; Coupons
+                </Link>
+              </li>
+              <li>
+                <Link to="/parking-assistant" className="hover:text-white transition-colors">
+                  AI Parking Assistant
+                </Link>
               </li>
               <li>
                 <a href="/#how-it-works" className="hover:text-white transition-colors">
                   How It Works
                 </a>
               </li>
-              <li>
-                <a href="/#platform-features" className="hover:text-white transition-colors">
-                  Platform Features
-                </a>
-              </li>
             </ul>
           </div>
 
-          {/* Account Access (Strictly User & Owner only) */}
+          {/* Account Access (Strictly User & Owner only — never public Admin Login) */}
           <div className="lg:col-span-2 space-y-4">
             <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-white">
               Portals
@@ -98,36 +87,40 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Release Updates */}
+          {/* Help & Support */}
           <div className="lg:col-span-4 space-y-4">
             <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-white">
-              Product Launch Updates
+              Need Assistance?
             </h3>
             <p className="text-sm text-slate-400 leading-relaxed">
-              Follow upcoming releases including live booking checkout, OpenStreetMap
-              integration, and owner onboarding tools.
+              Ask our AI Parking Assistant about pricing, cancellations, or QR entry, or open a
+              support ticket from your account dashboard for human assistance.
             </p>
-            {subscribed ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-brand-teal/30 bg-brand-teal/10 px-4 py-3 text-sm text-teal-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-teal" />
-                <span>Preview saved locally. No external email list is connected in Phase 1.</span>
-              </div>
-            ) : (
-              <form onSubmit={handleUpdatesSubmit} className="flex flex-col sm:flex-row gap-2.5">
-                <Input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  aria-label="Email address for product updates"
-                  className="bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 focus-visible:ring-brand-teal"
-                />
-                <Button type="submit" className="shrink-0">
-                  Notify Me
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild>
+                <Link to="/parking-assistant">
+                  Ask Parking Assistant
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-              </form>
+                </Link>
+              </Button>
+              <Button
+                variant="outline"
+                asChild
+                className="border-slate-700 bg-transparent text-slate-200 hover:bg-slate-800 hover:text-white"
+              >
+                <Link to="/support">
+                  <HelpCircle className="h-4 w-4" />
+                  Support Center
+                </Link>
+              </Button>
+            </div>
+            {SUPPORT_EMAIL && (
+              <p className="flex items-center gap-2 text-xs text-slate-400 pt-1">
+                <Mail className="h-3.5 w-3.5 text-brand-teal" />
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-white transition-colors">
+                  {SUPPORT_EMAIL}
+                </a>
+              </p>
             )}
           </div>
         </div>
@@ -142,7 +135,7 @@ export function Footer() {
               About Parqorbit
             </a>
             <a href="/#faq" className="hover:text-slate-300 transition-colors">
-              Demo Data Notice
+              FAQ
             </a>
             <Link to="/user/login" className="hover:text-slate-300 transition-colors">
               Driver Access

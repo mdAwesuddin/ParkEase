@@ -13,18 +13,18 @@ export function AdminLoginPage() {
       portalTag="Platform Administration"
       heading="Administrator sign in"
       subheading="Enter your pre-provisioned administrator email to receive a 6-digit verification code."
-      emailPlaceholder="admin@Parqorbit.local"
+      emailPlaceholder="Enter administrator email"
       submitLabel="Request Admin Verification Code"
       redirectPath="/admin/portal"
       sideTitle="Restricted internal operations gateway."
-      sideDescription="Authentication succeeds exclusively for pre-provisioned ADMIN accounts. Public users cannot self-register or escalate privileges here."
+      sideDescription="Access is restricted exclusively to authorized Parqorbit platform administrators. Public self-registration is not permitted."
       sideBullets={[
-        'Dedicated backend admin OTP endpoints with anti-enumeration responses',
-        'Live database role and account status checks on every admin API request',
-        'No public links to this route anywhere in the marketplace UI',
+        'One-time verification codes issued strictly to authorized administrator accounts',
+        'Continuous account status and permission verification on every action',
+        'All administrative changes are recorded in the platform audit trail',
       ]}
       sideImage="/images/hero-pavilion.jpg"
-      infoNote="Security Notice: Only previously provisioned ADMIN accounts receive verification codes. All admin endpoints require backend ADMIN authorization."
+      infoNote="Authorized personnel only: Verification codes are sent only to provisioned administrator accounts."
     />
   )
 }

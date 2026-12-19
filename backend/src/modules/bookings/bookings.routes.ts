@@ -72,6 +72,7 @@ export function createCustomerBookingsRouter(deps: {
   service: BookingService
   authenticate: RequestHandler
   authorize: (...roles: Role[]) => RequestHandler
+  bookingCreateRateLimiter?: RequestHandler
 }): Router {
   const router = Router()
   const customerGuard = [deps.authenticate, deps.authorize(Role.CUSTOMER)]
@@ -79,6 +80,7 @@ export function createCustomerBookingsRouter(deps: {
   router.post(
     '/',
     ...customerGuard,
+    ...(deps.bookingCreateRateLimiter ? [deps.bookingCreateRateLimiter] : []),
     validateBody(createBookingSchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {

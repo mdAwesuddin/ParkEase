@@ -149,7 +149,7 @@ export function AIUsageDashboard() {
             AI Feature Controls &amp; Rate Limits (Audited)
           </h3>
           <Badge variant={usage.settings.apiKeyConfigured ? 'teal' : 'amber'} className="text-[10px]">
-            API Keys are server-env only (never stored in DB)
+            {usage.settings.apiKeyConfigured ? 'Provider Key Configured' : 'Provider Key Not Set'}
           </Badge>
         </div>
 

@@ -34,7 +34,7 @@ export function CustomerBenefitsSection() {
                   Designed for Everyday &amp; Travel Parking
                 </p>
                 <p className="mt-1 text-sm text-slate-100 leading-snug">
-                  Clear vehicle height clearances, EV charger tags, and upfront sample rate
+                  Clear vehicle compatibility, EV charger tags, and transparent INR rate
                   comparisons in one calm interface.
                 </p>
               </motion.div>
@@ -81,10 +81,10 @@ export function CustomerBenefitsSection() {
 
             <Reveal delay={0.12} className="flex flex-wrap items-center gap-3 pt-1">
               <Button asChild size="lg" className="group">
-                <a href="#find-parking">
-                  Explore Sample Spaces
+                <Link to="/search">
+                  Explore Parking Spaces
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </a>
+                </Link>
               </Button>
               <Button variant="outline" size="lg" asChild>
                 <Link to="/user/login">User Login</Link>

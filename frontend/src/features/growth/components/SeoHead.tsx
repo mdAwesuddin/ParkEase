@@ -33,7 +33,9 @@ export function SeoHead({
     const fullTitle = title.includes('Parqorbit') ? title : `${title} | Parqorbit`
     document.title = fullTitle
 
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://parqorbit.local'
+    const configuredOrigin = (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined)?.replace(/\/+$/, '') || ''
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : configuredOrigin
     const canonicalUrl = canonicalPath
       ? `${origin}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`
       : typeof window !== 'undefined'

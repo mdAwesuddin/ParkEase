@@ -26,8 +26,8 @@ export function FaqSection() {
             Clear answers about Parqorbit
           </h2>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">
-            Learn how Phase 1 preview data works, how browser geolocation is handled, and how
-            driver and owner portals are structured.
+            Learn how live parking discovery, reservations, QR access, and owner onboarding work
+            on Parqorbit.
           </p>
         </Reveal>
 

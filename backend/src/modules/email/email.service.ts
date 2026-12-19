@@ -1,6 +1,7 @@
 import type { OwnerVerificationStatus, Role } from '@prisma/client'
 import { AppError } from '../../utils/AppError.js'
 import { logger } from '../../utils/logger.js'
+import type { RedisService } from '../infra/redis.service.js'
 import type { EmailProvider } from './email.provider.js'
 import {
   renderAccountNotificationEmail,
@@ -19,10 +20,12 @@ import {
 
 export class EmailService {
   private readonly provider: EmailProvider
+  private readonly redis?: RedisService
   private readonly recentNotificationKeys = new Map<string, number>()
 
-  constructor(provider: EmailProvider) {
+  constructor(provider: EmailProvider, redis?: RedisService) {
     this.provider = provider
+    this.redis = redis
   }
 
   async sendOtpEmail(params: {
@@ -219,9 +222,17 @@ export class EmailService {
     const key =
       params.dedupeKey ??
       `${params.eventType}:${params.details.reference ?? 'none'}:${params.to.toLowerCase()}`
-    const prevSent = this.recentNotificationKeys.get(key)
-    if (prevSent && now - prevSent < 60_000) {
-      return false
+
+    if (this.redis?.isConnected()) {
+      const acquired = await this.redis.setNxWithTtl(`email-dedupe:${key}`, '1', 60_000)
+      if (acquired === false) {
+        return false
+      }
+    } else {
+      const prevSent = this.recentNotificationKeys.get(key)
+      if (prevSent && now - prevSent < 60_000) {
+        return false
+      }
     }
 
     if (this.recentNotificationKeys.size > 500) {

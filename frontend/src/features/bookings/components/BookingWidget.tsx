@@ -382,9 +382,8 @@ export function BookingWidget({ listing }: BookingWidgetProps) {
             {(listing.paymentPolicy === 'UPFRONT' ||
               (listing.paymentPolicy === 'BOTH' && paymentMode === 'UPFRONT')) && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                Upfront bookings create a temporary reservation hold in{' '}
-                <strong>PENDING_PAYMENT</strong> status. Online payment gateway collection launches
-                in Phase 5.
+                Upfront bookings place a temporary hold on your space until online checkout is
+                completed on the next screen.
               </p>
             )}
 

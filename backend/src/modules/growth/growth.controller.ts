@@ -989,22 +989,30 @@ export class GrowthController {
         }),
       ])
 
+      const escapeXml = (input: string) =>
+        input
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;')
+
       const staticUrls = ['/', '/search', '/offers', '/parking-assistant']
       const urlsXml: string[] = []
 
       for (const p of staticUrls) {
-        urlsXml.push(`  <url><loc>${siteUrl}${p}</loc><changefreq>daily</changefreq></url>`)
+        urlsXml.push(`  <url><loc>${escapeXml(`${siteUrl}${p}`)}</loc><changefreq>daily</changefreq></url>`)
       }
       for (const c of citiesRaw) {
         if (c._count._all > 0 && c.city.trim()) {
           urlsXml.push(
-            `  <url><loc>${siteUrl}/parking-in/${encodeURIComponent(slugifyCity(c.city))}</loc><changefreq>daily</changefreq></url>`,
+            `  <url><loc>${escapeXml(`${siteUrl}/parking-in/${encodeURIComponent(slugifyCity(c.city))}`)}</loc><changefreq>daily</changefreq></url>`,
           )
         }
       }
       for (const l of listings) {
         urlsXml.push(
-          `  <url><loc>${siteUrl}/parking/${l.id}</loc><lastmod>${l.updatedAt.toISOString()}</lastmod></url>`,
+          `  <url><loc>${escapeXml(`${siteUrl}/parking/${encodeURIComponent(l.id)}`)}</loc><lastmod>${escapeXml(l.updatedAt.toISOString())}</lastmod></url>`,
         )
       }
 
@@ -1016,6 +1024,7 @@ export class GrowthController {
       ].join('\n')
 
       res.setHeader('Content-Type', 'application/xml; charset=utf-8')
+      res.setHeader('Cache-Control', 'public, max-age=3600')
       res.status(200).send(xml)
     } catch (error) {
       next(error)

@@ -1,6 +1,13 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { AppError } from '../../utils/AppError.js'
 import { assertSafeStorageKey } from './media.storage.js'
 
@@ -46,6 +53,7 @@ export interface PrivateDocumentStorageProvider {
   }): Promise<StoredPrivateDocument>
   readPrivateDocument(storageKey: string): Promise<Buffer>
   deletePrivateDocument(storageKey: string): Promise<void>
+  getSignedDownloadUrl?(storageKey: string, expiresInSeconds?: number): Promise<string | null>
   getRootDir(): string
 }
 
@@ -229,5 +237,178 @@ export class LocalPrivateDiskStorageProvider implements PrivateDocumentStoragePr
         throw error
       }
     }
+  }
+}
+
+export interface S3PrivateDocumentStorageConfig {
+  region: string
+  bucket: string
+  signedUrlTtlSeconds?: number
+  endpoint?: string
+  accessKeyId?: string
+  secretAccessKey?: string
+  forcePathStyle?: boolean
+}
+
+/**
+ * Production S3-compatible private document storage provider.
+ * Stores owner verification documents, support attachments, and dispute evidence
+ * in a private bucket with server-side encryption (AES-256) and no public access.
+ * Downloads require prior backend RBAC/ownership authorization before streaming
+ * or issuing short-lived presigned URLs.
+ */
+export class S3PrivateDocumentStorageProvider implements PrivateDocumentStorageProvider {
+  private readonly client: S3Client
+  private readonly bucket: string
+  private readonly signedUrlTtlSeconds: number
+  private readonly scanner: DocumentScannerAdapter
+
+  constructor(
+    config: S3PrivateDocumentStorageConfig,
+    scanner: DocumentScannerAdapter = new NoopDocumentScanner(),
+    client?: S3Client,
+  ) {
+    if (!config.bucket || !config.region) {
+      throw new Error('S3PrivateDocumentStorageProvider requires both bucket and region.')
+    }
+    this.bucket = config.bucket
+    this.signedUrlTtlSeconds = config.signedUrlTtlSeconds ?? 180
+    this.scanner = scanner
+    this.client =
+      client ??
+      new S3Client({
+        region: config.region,
+        ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+        ...(config.forcePathStyle ? { forcePathStyle: true } : {}),
+        ...(config.accessKeyId && config.secretAccessKey
+          ? {
+              credentials: {
+                accessKeyId: config.accessKeyId,
+                secretAccessKey: config.secretAccessKey,
+              },
+            }
+          : {}),
+      })
+  }
+
+  getRootDir(): string {
+    return `s3://${this.bucket}`
+  }
+
+  async savePrivateDocument(input: {
+    namespace: 'owner-documents' | 'support-attachments' | 'dispute-evidence'
+    ownerScopeId: string
+    buffer: Buffer
+    originalFileName: string
+    claimedMimeType?: string
+    maxBytes: number
+  }): Promise<StoredPrivateDocument> {
+    if (!SAFE_SCOPE_RE.test(input.ownerScopeId)) {
+      throw new AppError(400, 'INVALID_STORAGE_KEY', 'Invalid document scope identifier.')
+    }
+    if (!input.buffer || input.buffer.length === 0) {
+      throw new AppError(400, 'EMPTY_FILE', 'Uploaded file cannot be empty.')
+    }
+    if (input.buffer.length > input.maxBytes) {
+      throw new AppError(
+        400,
+        'FILE_TOO_LARGE',
+        `Document exceeds maximum allowed size of ${Math.round(input.maxBytes / (1024 * 1024))} MB.`,
+      )
+    }
+
+    const rawExt = path.extname(input.originalFileName).toLowerCase().replace(/^\./, '')
+    if (rawExt && !ALLOWED_FILENAME_EXTENSIONS.has(rawExt)) {
+      throw new AppError(
+        400,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'Unsupported document extension. Allowed formats: PDF, JPEG, PNG, WEBP.',
+      )
+    }
+
+    const detected = detectPrivateDocumentBinary(input.buffer)
+    if (!detected) {
+      throw new AppError(
+        400,
+        'INVALID_DOCUMENT_BINARY',
+        'File signature does not match a valid PDF, JPEG, PNG, or WEBP document.',
+      )
+    }
+
+    const scanResult = await this.scanner.scanBuffer(input.buffer, detected.mimeType)
+    if (!scanResult.clean) {
+      throw new AppError(
+        400,
+        'INVALID_DOCUMENT_BINARY',
+        scanResult.detail || 'Document failed security scan.',
+      )
+    }
+
+    const filename = `${crypto.randomUUID()}.${detected.extension}`
+    const storageKey = assertSafeStorageKey(`${input.namespace}/${input.ownerScopeId}/${filename}`)
+
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+        Body: input.buffer,
+        ContentType: detected.mimeType,
+        ServerSideEncryption: 'AES256',
+        CacheControl: 'private, no-store, max-age=0',
+      }),
+    )
+
+    return {
+      storageKey,
+      mimeType: detected.mimeType,
+      extension: detected.extension,
+      fileSizeBytes: input.buffer.length,
+    }
+  }
+
+  async readPrivateDocument(storageKey: string): Promise<Buffer> {
+    const safeKey = assertSafeStorageKey(storageKey)
+    try {
+      const response = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: safeKey,
+        }),
+      )
+      if (!response.Body) {
+        throw new AppError(404, 'NOT_FOUND', 'Stored document binary was not found.')
+      }
+      const bytes = await response.Body.transformToByteArray()
+      return Buffer.from(bytes)
+    } catch (error) {
+      const name = (error as { name?: string })?.name
+      if (name === 'NoSuchKey' || name === 'NotFound') {
+        throw new AppError(404, 'NOT_FOUND', 'Stored document binary was not found.')
+      }
+      throw error
+    }
+  }
+
+  async getSignedDownloadUrl(storageKey: string, expiresInSeconds?: number): Promise<string> {
+    const safeKey = assertSafeStorageKey(storageKey)
+    const ttl = Math.min(900, Math.max(30, expiresInSeconds ?? this.signedUrlTtlSeconds))
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: safeKey,
+      }),
+      { expiresIn: ttl },
+    )
+  }
+
+  async deletePrivateDocument(storageKey: string): Promise<void> {
+    const safeKey = assertSafeStorageKey(storageKey)
+    await this.client.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucket,
+        Key: safeKey,
+      }),
+    )
   }
 }

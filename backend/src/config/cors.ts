@@ -1,4 +1,5 @@
 import type { CorsOptions } from 'cors'
+import { AppError } from '../utils/AppError.js'
 import type { AppEnv } from './env.js'
 
 export function parseAllowedOrigins(corsOrigin: string): string[] {
@@ -20,10 +21,11 @@ export function createCorsOptions(config: AppEnv): CorsOptions {
       if (allowedOrigins.has(origin)) {
         return callback(null, true)
       }
-      return callback(new Error('Origin not allowed by CORS policy'))
+      return callback(new AppError(403, 'FORBIDDEN', 'Cross-origin request denied.'))
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Requested-With'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Requested-With', 'X-Request-Id'],
+    exposedHeaders: ['X-Request-Id'],
   }
 }

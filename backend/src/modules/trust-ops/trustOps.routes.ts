@@ -7,7 +7,7 @@ import {
   type Response,
 } from 'express'
 import multer from 'multer'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { validateBody, validateQuery } from '../../middlewares/validate.js'
 import { AppError } from '../../utils/AppError.js'
 import type { AdminAuditService } from './audit.service.js'
@@ -85,6 +85,9 @@ function sendPrivateDownload(
   res.setHeader('Content-Type', file.mimeType)
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'private, no-store, max-age=0')
+  if (inlinePreview) {
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'")
+  }
   const disposition = inlinePreview ? 'inline' : 'attachment'
   const safeName = file.originalFileName.replace(/["\\\r\n]/g, '_')
   res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`)
@@ -463,7 +466,15 @@ export function createDisputesRouter(deps: {
         if (!req.file) {
           throw new AppError(400, 'FILE_REQUIRED', 'Please attach an evidence document or image.')
         }
-        const caption = typeof req.body?.caption === 'string' ? req.body.caption : undefined
+        const parsedCaption = z.string().trim().max(300).optional().safeParse(
+          typeof req.body?.caption === 'string' && req.body.caption.trim() !== ''
+            ? req.body.caption
+            : undefined,
+        )
+        if (!parsedCaption.success) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Caption must be 300 characters or fewer.')
+        }
+        const caption = parsedCaption.data
         const data = await deps.service.uploadDisputeEvidence({
           disputeId: String(req.params.disputeId),
           actorUserId: req.auth!.userId,

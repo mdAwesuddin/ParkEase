@@ -224,9 +224,8 @@ export function AdminSettlementsPage() {
           <div className="space-y-6">
             {!data.routeEnabled && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                <strong>Razorpay Route Disabled (`RAZORPAY_ROUTE_ENABLED=false`):</strong> Transfers
-                cannot be executed until Route is approved and enabled on the Parqorbit Razorpay
-                merchant account.
+                <strong>Razorpay Route Not Enabled:</strong> Automated payout transfers remain
+                disabled until Razorpay Route is approved and activated on the merchant account.
               </div>
             )}
 

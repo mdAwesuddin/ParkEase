@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import { EASE_OUT_EXPO } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -26,12 +25,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
-  DESTINATION_SUGGESTIONS,
-  VEHICLE_TYPE_OPTIONS,
-} from '@/data/mockListings'
-import {
   clearGeoMessage,
-  selectDestinationPreset,
   setDestinationQuery,
   setEndDateTime,
   setGeolocationError,
@@ -48,6 +42,14 @@ import {
 } from '@/lib/utils'
 import type { VehicleType } from '@/types/parking'
 
+const VEHICLE_OPTIONS: Array<{ value: VehicleType; label: string; apiValue: string }> = [
+  { value: 'motorcycle', label: 'Two-Wheeler', apiValue: 'TWO_WHEELER' },
+  { value: 'compact', label: 'Hatchback / Compact', apiValue: 'HATCHBACK' },
+  { value: 'sedan', label: 'Sedan', apiValue: 'SEDAN' },
+  { value: 'suv', label: 'SUV', apiValue: 'SUV' },
+  { value: 'ev', label: 'Electric Vehicle (EV)', apiValue: 'EV' },
+]
+
 interface ParkingSearchBarProps {
   onSearchExecuted?: () => void
 }
@@ -56,33 +58,17 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const search = useAppSelector((state) => state.search)
-  const [showSuggestions, setShowSuggestions] = useState(false)
   const [datePopoverOpen, setDatePopoverOpen] = useState(false)
-  const blurTimeoutRef = useRef<number | null>(null)
-
-  const filteredSuggestions = useMemo(() => {
-    const q = search.destinationQuery.trim().toLowerCase()
-    if (!q || search.originMode === 'current_location') {
-      return DESTINATION_SUGGESTIONS
-    }
-    return DESTINATION_SUGGESTIONS.filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q),
-    )
-  }, [search.destinationQuery, search.originMode])
 
   const durationHours = calculateHoursBetween(search.startDateTime, search.endDateTime)
 
   const handleCurrentLocation = () => {
-    setShowSuggestions(false)
     if (!('geolocation' in navigator)) {
       dispatch(
         setGeolocationError({
           status: 'unsupported',
           message:
-            'Geolocation is unavailable in this browser. Try selecting a destination district from the list.',
+            'Location detection is unavailable in this browser. Enter a city or area name to search.',
         }),
       )
       return
@@ -101,8 +87,8 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
       (err) => {
         const message =
           err.code === err.PERMISSION_DENIED
-            ? 'Location permission was declined. You can search by destination or choose a featured district below.'
-            : 'Unable to determine your current location right now. Please select a sample district instead.'
+            ? 'Location permission was declined. Enter a destination city or neighborhood instead.'
+            : 'Unable to determine your current location right now. Please enter a destination manually.'
         dispatch(setGeolocationError({ status: 'denied', message }))
       },
       { enableHighAccuracy: false, timeout: 6000 },
@@ -111,7 +97,6 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    setShowSuggestions(false)
     setDatePopoverOpen(false)
     dispatch(setSearching(false))
     onSearchExecuted?.()
@@ -122,6 +107,10 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
       params.set('lng', String(search.userCoordinates.lng))
     } else if (search.destinationQuery.trim()) {
       params.set('destination', search.destinationQuery.trim())
+    }
+    const matchedVehicle = VEHICLE_OPTIONS.find((v) => v.value === search.vehicleType)
+    if (matchedVehicle) {
+      params.set('vehicleType', matchedVehicle.apiValue)
     }
     const qs = params.toString()
     navigate(`/search${qs ? `?${qs}` : ''}`)
@@ -149,19 +138,8 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
                 id="destination-search-input"
                 type="text"
                 value={search.destinationQuery}
-                onFocus={() => {
-                  if (blurTimeoutRef.current) {
-                    window.clearTimeout(blurTimeoutRef.current)
-                  }
-                  setShowSuggestions(true)
-                }}
-                onBlur={() => {
-                  blurTimeoutRef.current = window.setTimeout(() => {
-                    setShowSuggestions(false)
-                  }, 180)
-                }}
                 onChange={(e) => dispatch(setDestinationQuery(e.target.value))}
-                placeholder="Search downtown, airport, arena..."
+                placeholder="Enter city, neighborhood, airport, or landmark..."
                 className="w-full bg-transparent py-1.5 text-sm font-medium text-brand-navy placeholder:text-slate-400 focus:outline-none"
                 autoComplete="off"
               />
@@ -196,61 +174,6 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
                 <span className="hidden sm:inline">Current Location</span>
               </motion.button>
             </div>
-
-            {/* Animated Autocomplete Dropdown */}
-            <AnimatePresence>
-              {showSuggestions && (
-                <motion.div
-                  role="listbox"
-                  aria-label="Sample destinations"
-                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                  transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-                  className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card-hover"
-                >
-                  <div className="border-b border-slate-100 bg-surface-soft px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Sample Destinations (Local Data)
-                  </div>
-                  <div className="max-h-64 overflow-y-auto p-1.5">
-                    {filteredSuggestions.length === 0 ? (
-                      <div className="px-3 py-4 text-center text-xs text-slate-500">
-                        No sample destinations match &ldquo;{search.destinationQuery}&rdquo;. Press
-                        Find Parking to search all listing details.
-                      </div>
-                    ) : (
-                      filteredSuggestions.map((suggestion) => (
-                        <button
-                          key={suggestion.id}
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault()
-                            dispatch(
-                              selectDestinationPreset({
-                                label: suggestion.label,
-                                districtId: suggestion.districtId,
-                              }),
-                            )
-                            setShowSuggestions(false)
-                          }}
-                          className="flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-100/80"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-brand-navy">
-                              {suggestion.label}
-                            </p>
-                            <p className="truncate text-xs text-slate-500">{suggestion.subtitle}</p>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                            {suggestion.category}
-                          </span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </div>
 
           {/* Date & Time Range Popover */}
@@ -282,7 +205,7 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
                     Select Parking Window
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Duration previews estimate total sample cost automatically.
+                    Choose your planned arrival and departure times to check live availability.
                   </p>
                 </div>
                 <div className="space-y-3">
@@ -355,7 +278,7 @@ export function ParkingSearchBar({ onSearchExecuted }: ParkingSearchBarProps) {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  {VEHICLE_TYPE_OPTIONS.map((option) => (
+                  {VEHICLE_OPTIONS.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
                     </SelectItem>

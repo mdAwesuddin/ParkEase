@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { motion, useScroll, useTransform } from 'framer-motion'
 import { ArrowDownRight, Compass, ShieldCheck, Zap } from 'lucide-react'
 import { EASE_OUT_EXPO } from '@/lib/motion'
@@ -57,9 +58,9 @@ export function HeroSection() {
               transition={{ duration: 0.65, delay: 0.16, ease: EASE_OUT_EXPO }}
               className="max-w-2xl text-base sm:text-lg text-slate-200/95 leading-relaxed"
             >
-              Compare well-maintained garages, indoor EV charging lounges, and private property
-              bays across key city districts—with transparent sample pricing, clearance specs,
-              and synchronized map discovery.
+              Discover verified garages, covered bays, EV charging hubs, and private parking
+              spaces across your city—with upfront INR pricing, real-time availability, and
+              digital QR entry passes.
             </motion.p>
 
             <motion.div
@@ -70,15 +71,15 @@ export function HeroSection() {
             >
               <span className="inline-flex items-center gap-2">
                 <Compass className="h-4 w-4 text-brand-teal" />
-                Interactive District Map
+                Live Map &amp; Smart Search
               </span>
               <span className="inline-flex items-center gap-2">
                 <Zap className="h-4 w-4 text-brand-amber" />
-                EV &amp; Clearance Filtering
+                EV, Covered &amp; Vehicle Filters
               </span>
               <span className="inline-flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-brand-teal" />
-                Interactive Phase 1 Preview (Sample Data)
+                Verified Listings &amp; Digital QR Access
               </span>
             </motion.div>
           </div>
@@ -95,16 +96,16 @@ export function HeroSection() {
         <ParkingSearchBar />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-slate-500">
           <span>
-            Explore sample listings across Downtown Core, Airport Express, Midtown EV Corridor,
-            Waterfront, and Civic Arena.
+            Search any neighborhood, airport, business district, or use your current location to
+            check live availability.
           </span>
-          <a
-            href="#find-parking"
+          <Link
+            to="/search"
             className="group inline-flex items-center gap-1 font-semibold text-brand-navy hover:text-brand-teal transition-colors"
           >
-            Jump to interactive map &amp; listings
+            Open full map &amp; smart search
             <ArrowDownRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
-          </a>
+          </Link>
         </div>
       </motion.div>
     </section>

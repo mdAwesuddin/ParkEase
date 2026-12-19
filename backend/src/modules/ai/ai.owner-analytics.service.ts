@@ -298,7 +298,7 @@ export class AIOwnerAnalyticsService {
         refundDeductionsPaise,
         pendingUncollectedObligationsPaise: pendingUncollectedPaise,
         pendingUncollectedFormatted: formatPaise(pendingUncollectedPaise, 'INR'),
-        sourceOfTruth: 'Phase 5 OwnerEarningsLedger (excludes uncollected pending obligations)',
+        sourceOfTruth: 'Verified Owner Earnings Ledger (excludes uncollected pending obligations)',
       },
       vehicleTypes,
       bookingsByDayOfWeek,
@@ -372,7 +372,7 @@ export class AIOwnerAnalyticsService {
       aiEnhanced,
       providerUsed,
       disclaimer:
-        'Metrics are computed directly from Parqorbit Booking, ParkingSession, and Phase 5 OwnerEarningsLedger records.',
+        'Metrics are computed directly from Parqorbit booking, parking session, and verified owner earnings ledger records.',
     }
   }
 

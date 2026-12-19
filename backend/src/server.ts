@@ -2,11 +2,15 @@ import http from 'node:http'
 import { createAppWithServices } from './app.js'
 import { env } from './config/env.js'
 import { prisma } from './config/prisma.js'
+import { DistributedJobRunner } from './modules/infra/jobRunner.service.js'
 import { seedParkingAmenities } from './modules/parking/amenities.catalog.js'
 import { logger } from './utils/logger.js'
 
+let shuttingDown = false
+
 const {
   app,
+  redisService,
   bookingService,
   webhookService,
   reconciliationService,
@@ -15,57 +19,52 @@ const {
   loyaltyService,
   subscriptionService,
   featuredListingService,
-} = createAppWithServices({ config: env, prisma })
-
-const httpServer = http.createServer(app)
-realtimeService.attach(httpServer)
-
-// Ensure built-in structured amenities exist even on freshly migrated databases
-seedParkingAmenities(prisma).catch((error) => {
-  logger.error('Failed to ensure default parking amenities on startup', {
-    errorMessage: error instanceof Error ? error.message : 'Unknown error',
-  })
+} = createAppWithServices({
+  config: env,
+  prisma,
+  isShuttingDown: () => shuttingDown,
 })
 
-// Periodic reservation-hold expiration sweeper (unref'd so clean shutdown is never blocked)
-const holdSweepTimer = setInterval(() => {
-  bookingService
-    .expireStaleHolds()
-    .then((count) => {
+const httpServer = http.createServer(app)
+httpServer.keepAliveTimeout = 65_000
+httpServer.headersTimeout = 66_000
+realtimeService.attach(httpServer)
+
+const jobRunner = new DistributedJobRunner({ redis: redisService })
+
+function registerBackgroundJobs(): void {
+  if (!env.WORKERS_ENABLED) {
+    logger.info('Background worker loops disabled via WORKERS_ENABLED=false')
+    return
+  }
+
+  jobRunner.register({
+    name: 'booking-hold-expiration',
+    intervalMs: env.BOOKING_HOLD_SWEEP_INTERVAL_MS,
+    handler: async () => {
+      const count = await bookingService.expireStaleHolds()
       if (count > 0) {
         logger.info('Expired stale reservation holds', { count })
       }
-    })
-    .catch((error) => {
-      logger.error('Failed to sweep stale reservation holds', {
-        errorMessage: error instanceof Error ? error.message : 'Unknown error',
-      })
-    })
-}, env.BOOKING_HOLD_SWEEP_INTERVAL_MS)
-holdSweepTimer.unref()
+    },
+  })
 
-// Phase 5: Durable webhook inbox retry processor
-const webhookWorkerTimer = setInterval(() => {
-  webhookService
-    .processPendingWebhooks()
-    .then((count) => {
+  jobRunner.register({
+    name: 'razorpay-webhook-processor',
+    intervalMs: env.WEBHOOK_WORKER_INTERVAL_MS,
+    handler: async () => {
+      const count = await webhookService.processPendingWebhooks()
       if (count > 0) {
         logger.info('Processed queued Razorpay webhook events', { count })
       }
-    })
-    .catch((error) => {
-      logger.error('Failed to process queued Razorpay webhooks', {
-        errorMessage: error instanceof Error ? error.message : 'Unknown error',
-      })
-    })
-}, env.WEBHOOK_WORKER_INTERVAL_MS)
-webhookWorkerTimer.unref()
+    },
+  })
 
-// Phase 5: Bounded scheduled payment/refund/transfer reconciliation sweeper
-const reconciliationTimer = setInterval(() => {
-  reconciliationService
-    .runScheduledReconciliation()
-    .then((summary) => {
+  jobRunner.register({
+    name: 'payment-reconciliation',
+    intervalMs: env.PAYMENT_RECONCILE_INTERVAL_MS,
+    handler: async () => {
+      const summary = await reconciliationService.runScheduledReconciliation()
       if (
         summary.paymentsChecked > 0 ||
         summary.refundsChecked > 0 ||
@@ -73,71 +72,138 @@ const reconciliationTimer = setInterval(() => {
       ) {
         logger.info('Scheduled payment reconciliation completed', summary)
       }
-    })
-    .catch((error) => {
-      logger.error('Scheduled payment reconciliation failed', {
-        errorMessage: error instanceof Error ? error.message : 'Unknown error',
-      })
-    })
-}, env.PAYMENT_RECONCILE_INTERVAL_MS)
-reconciliationTimer.unref()
+    },
+  })
 
-// Phase 7: Retention cleanup for expired AI assistant conversations (hourly)
-const aiConversationRetentionTimer = setInterval(() => {
-  aiAssistantService
-    .purgeExpiredConversations()
-    .then((count) => {
+  jobRunner.register({
+    name: 'ai-conversation-retention',
+    intervalMs: 60 * 60 * 1000,
+    handler: async () => {
+      const count = await aiAssistantService.purgeExpiredConversations()
       if (count > 0) {
         logger.info('Purged expired AI conversations per retention policy', { count })
       }
-    })
-    .catch((error) => {
-      logger.error('Failed to purge expired AI conversations', {
-        errorMessage: error instanceof Error ? error.message : 'Unknown error',
-      })
-    })
-}, 60 * 60 * 1000)
-aiConversationRetentionTimer.unref()
-
-// Phase 8: Growth & Monetization lifecycle sweeper (loyalty expiry, subscription trials/grace, featured listings)
-const growthSweepTimer = setInterval(() => {
-  Promise.allSettled([
-    loyaltyService.expireDuePoints(),
-    subscriptionService.sweepExpiredSubscriptions(),
-    featuredListingService.expireElapsedFeaturedListings(),
-  ]).catch((error) => {
-    logger.error('Failed to run Phase 8 growth lifecycle sweep', {
-      errorMessage: error instanceof Error ? error.message : 'Unknown error',
-    })
+    },
   })
-}, env.GROWTH_SWEEP_INTERVAL_MS)
-growthSweepTimer.unref()
 
-httpServer.listen(env.PORT, '127.0.0.1', () => {
-  logger.info('Parqorbit backend server listening', {
-    port: env.PORT,
-    env: env.NODE_ENV,
-    paymentsEnabled: env.PAYMENTS_ENABLED,
-    paymentsMode: env.RAZORPAY_MODE,
-    routeEnabled: env.RAZORPAY_ROUTE_ENABLED,
-    aiEnabled: env.AI_ENABLED,
-    aiProvider: env.AI_ENABLED ? env.AI_PROVIDER : 'disabled',
+  jobRunner.register({
+    name: 'growth-lifecycle-sweep',
+    intervalMs: env.GROWTH_SWEEP_INTERVAL_MS,
+    handler: async () => {
+      await Promise.allSettled([
+        loyaltyService.expireDuePoints(),
+        subscriptionService.sweepExpiredSubscriptions(),
+        featuredListingService.expireElapsedFeaturedListings(),
+      ])
+    },
   })
-})
 
-async function shutdown(signal: string) {
-  logger.info('Shutting down Parqorbit backend server', { signal })
-  clearInterval(holdSweepTimer)
-  clearInterval(webhookWorkerTimer)
-  clearInterval(reconciliationTimer)
-  clearInterval(aiConversationRetentionTimer)
-  clearInterval(growthSweepTimer)
-  await realtimeService.close()
-  httpServer.close(async () => {
-    await prisma.$disconnect()
-    process.exit(0)
+  logger.info('Registered distributed background jobs', {
+    jobs: jobRunner.getTelemetry().map((j) => j.name),
   })
 }
 
-process.on('SIGINT', () => void shutdown('SIGINT'))
-process.on('SIGTERM', () => void shutdown('SIGTERM'))
+async function bootstrap(): Promise<void> {
+  if (redisService.isEnabled()) {
+    const connected = await redisService.connect()
+    if (connected) {
+      await realtimeService.attachRedisAdapter()
+    }
+  }
+
+  if (env.NODE_ENV === 'production') {
+    logger.warn(
+      'Private document malware scanner is currently using NoopDocumentScanner; attach an external AV scanner adapter for regulated production workloads.',
+    )
+  }
+
+  // Ensure built-in structured amenities exist even on freshly migrated databases
+  seedParkingAmenities(prisma).catch((error) => {
+    logger.error('Failed to ensure default parking amenities on startup', {
+      errorMessage: error instanceof Error ? error.message : 'Unknown error',
+    })
+  })
+
+  registerBackgroundJobs()
+
+  httpServer.listen(env.PORT, env.HOST, () => {
+    logger.info('Parqorbit backend server listening', {
+      host: env.HOST,
+      port: env.PORT,
+      appEnv: env.APP_ENV,
+      nodeEnv: env.NODE_ENV,
+      storageProvider: env.STORAGE_PROVIDER,
+      redisEnabled: redisService.isEnabled(),
+      redisConnected: redisService.isConnected(),
+      socketAdapter: realtimeService.getAdapterMode(),
+      workersEnabled: env.WORKERS_ENABLED,
+      paymentsEnabled: env.PAYMENTS_ENABLED,
+      aiEnabled: env.AI_ENABLED,
+    })
+  })
+}
+
+async function shutdown(signal: string, exitCode = 0): Promise<void> {
+  if (shuttingDown) {
+    return
+  }
+  shuttingDown = true
+  logger.info('Initiating graceful shutdown of Parqorbit backend', { signal })
+
+  const forceExitTimer = setTimeout(() => {
+    logger.error('Graceful shutdown timed out; forcing process exit', {
+      timeoutMs: env.SHUTDOWN_TIMEOUT_MS,
+    })
+    process.exit(1)
+  }, env.SHUTDOWN_TIMEOUT_MS)
+  forceExitTimer.unref()
+
+  try {
+    await jobRunner.stopAndDrain(Math.floor(env.SHUTDOWN_TIMEOUT_MS / 2))
+    await realtimeService.close()
+
+    await new Promise<void>((resolve) => {
+      httpServer.close(() => resolve())
+      if (typeof httpServer.closeIdleConnections === 'function') {
+        httpServer.closeIdleConnections()
+      }
+    })
+
+    await redisService.close()
+    await prisma.$disconnect()
+    clearTimeout(forceExitTimer)
+    logger.info('Parqorbit backend shutdown completed cleanly', { signal })
+    process.exit(exitCode)
+  } catch (error) {
+    logger.error('Error encountered during graceful shutdown', {
+      signal,
+      errorMessage: error instanceof Error ? error.message : 'Unknown error',
+    })
+    clearTimeout(forceExitTimer)
+    process.exit(1)
+  }
+}
+
+process.on('SIGINT', () => void shutdown('SIGINT', 0))
+process.on('SIGTERM', () => void shutdown('SIGTERM', 0))
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled promise rejection', {
+    errorMessage: reason instanceof Error ? reason.message : String(reason),
+  })
+})
+
+process.on('uncaughtException', (error) => {
+  logger.error('Uncaught exception — terminating process safely', {
+    errorName: error.name,
+    errorMessage: error.message,
+  })
+  void shutdown('uncaughtException', 1)
+})
+
+void bootstrap().catch((error) => {
+  logger.error('Fatal startup error', {
+    errorMessage: error instanceof Error ? error.message : 'Unknown startup error',
+  })
+  process.exit(1)
+})

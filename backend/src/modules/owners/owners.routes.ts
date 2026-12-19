@@ -134,7 +134,11 @@ export function createOwnersRouter(deps: {
         res.setHeader('Content-Type', file.mimeType)
         res.setHeader('X-Content-Type-Options', 'nosniff')
         res.setHeader('Cache-Control', 'private, no-store, max-age=0')
-        const disposition = req.query.preview === 'true' ? 'inline' : 'attachment'
+        const inlinePreview = req.query.preview === 'true'
+        if (inlinePreview) {
+          res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'")
+        }
+        const disposition = inlinePreview ? 'inline' : 'attachment'
         const safeName = file.originalFileName.replace(/["\\\r\n]/g, '_')
         res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`)
         res.status(200).send(file.buffer)

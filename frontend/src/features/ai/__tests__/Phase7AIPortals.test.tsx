@@ -135,7 +135,7 @@ describe('Phase 7 Frontend AI & Smart Parking Components', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/Deterministic Fallback Mode/i)).toBeInTheDocument()
+      expect(screen.getByText(/Standard Search Mode/i)).toBeInTheDocument()
     })
 
     fireEvent.change(screen.getByTestId('nl-search-input'), {

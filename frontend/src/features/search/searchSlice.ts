@@ -107,8 +107,8 @@ const searchSlice = createSlice({
       state.geoStatus = 'located'
       state.userCoordinates = action.payload
       state.selectedDistrictId = null
-      state.destinationQuery = 'Current Location (Demo Metro Area)'
-      state.geoMessage = `Browser location detected (${action.payload.lat.toFixed(3)}, ${action.payload.lng.toFixed(3)}) — showing nearby sample listings.`
+      state.destinationQuery = 'Current Location'
+      state.geoMessage = `Location detected (${action.payload.lat.toFixed(3)}, ${action.payload.lng.toFixed(3)}) — press Find Parking to view nearby approved spaces.`
     },
     setGeolocationError(
       state,

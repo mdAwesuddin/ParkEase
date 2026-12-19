@@ -77,7 +77,7 @@ export function OwnerInsightsDashboard() {
       {loadingInsights ? (
         <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin text-brand-teal" />
-          Loading verified booking and Phase 5 revenue metrics…
+          Loading verified booking and earnings metrics…
         </div>
       ) : insights?.metrics ? (
         <>

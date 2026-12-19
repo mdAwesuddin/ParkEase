@@ -1,0 +1,145 @@
+name: Parqorbit CI — Verify, Test & Security Scan
+
+on:
+  pull_request:
+    branches: [main, staging]
+  push:
+    branches: [main, staging]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-verify:
+    name: Backend Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.7
+        env:
+          POSTGRES_USER: parkease
+          POSTGRES_PASSWORD: parkease_test_password
+          POSTGRES_DB: parkease_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U parkease -d parkease_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      DATABASE_URL: postgresql://parkease:parkease_test_password@127.0.0.1:5432/parkease_test?schema=public
+      TEST_DATABASE_URL: postgresql://parkease:parkease_test_password@127.0.0.1:5432/parkease_test?schema=public
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: ci-test-access-secret-minimum-32-characters-long-01
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-minimum-32-characters-long-02
+      OTP_HASH_SECRET: ci-test-otp-hash-secret-minimum-32-characters-long-03
+      QR_TOKEN_SECRET: ci-test-qr-token-secret-minimum-32-characters-long-04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Prisma validate & generate
+        working-directory: backend
+        run: |
+          npx prisma validate
+          npx prisma generate
+
+      - name: Apply migrations to ephemeral CI database
+        working-directory: backend
+        run: npx prisma migrate deploy
+
+      - name: Backend lint & typecheck
+        working-directory: backend
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Backend unit & integration tests
+        working-directory: backend
+        run: npx vitest run --fileParallelism=false --testTimeout=30000
+
+      - name: Backend production build
+        working-directory: backend
+        run: npm run build
+
+      - name: Backend dependency security audit
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
+
+  frontend-verify:
+    name: Frontend Lint, Typecheck, Tests, Build & Content Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend lint & typecheck
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Frontend unit & component tests
+        working-directory: frontend
+        run: npx vitest run --testTimeout=15000
+
+      - name: Frontend production build
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: /api/v1
+        run: npm run build
+
+      - name: Production content & bundle audit
+        run: node scripts/audit-production-content.mjs
+
+      - name: Frontend dependency security audit
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  docker-build-check:
+    name: Verify Production Docker Builds
+    runs-on: ubuntu-latest
+    needs: [backend-verify, frontend-verify]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend Docker image
+        run: docker build -t parqorbit-backend:ci-check ./backend
+
+      - name: Build frontend Docker image
+        run: docker build -t parqorbit-frontend:ci-check ./frontend

@@ -65,14 +65,14 @@ export function SmartParkingSearch({
               AI Natural-Language Parking Search
             </h2>
             <p className="text-xs text-slate-500">
-              AI interprets your intent; Parqorbit PostGIS, live availability &amp; pricing engines verify all results.
+              AI interprets your parking request; Parqorbit search, live availability &amp; pricing engines verify every result.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {aiStatus && !aiStatus.aiEnabled ? (
             <Badge variant="amber" className="text-[11px]">
-              Deterministic Fallback Mode
+              Standard Search Mode
             </Badge>
           ) : (
             <Badge variant="teal" className="text-[11px]">
@@ -126,7 +126,7 @@ export function SmartParkingSearch({
               <Badge variant={interpreted.aiEnhanced ? 'teal' : 'neutral'} className="text-[10px]">
                 {interpreted.aiEnhanced
                   ? `AI (${interpreted.providerUsed})`
-                  : 'Deterministic Parser'}
+                  : 'Standard Filter Match'}
               </Badge>
               <Button
                 type="button"

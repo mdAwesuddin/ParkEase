@@ -328,7 +328,7 @@ export function ParkingSearchPage() {
                 Find Verified Parking Spaces
               </h1>
               <p className="text-xs sm:text-sm text-slate-600">
-                Live PostGIS spatial discovery across administrator-approved parking listings.
+                Real-time nearby discovery across administrator-approved parking listings.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -433,7 +433,7 @@ export function ParkingSearchPage() {
               aria-label="Minimum hourly price"
               type="number"
               min={0}
-              placeholder="Min $/hr"
+              placeholder="Min ₹/hr"
               value={minPrice}
               onChange={(e) => {
                 setMinPrice(e.target.value)
@@ -446,7 +446,7 @@ export function ParkingSearchPage() {
               aria-label="Maximum hourly price"
               type="number"
               min={0}
-              placeholder="Max $/hr"
+              placeholder="Max ₹/hr"
               value={maxPrice}
               onChange={(e) => {
                 setMaxPrice(e.target.value)

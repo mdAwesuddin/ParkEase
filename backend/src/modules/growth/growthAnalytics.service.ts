@@ -67,7 +67,7 @@ export class GrowthAnalyticsService {
       },
       generatedAt: new Date().toISOString(),
       financialAccuracyNotice:
-        'Revenue figures count strictly CAPTURED Phase 5 booking payments, CAPTURED subscription payments, and verified paid featured placements minus PROCESSED refunds. Pending/failed payments and promotional discounts are tracked separately.',
+        'Revenue figures count strictly captured booking payments, captured subscription payments, and verified paid featured placements minus processed refunds. Pending/failed payments and promotional discounts are tracked separately.',
       acquisition,
       bookings: bookings.bookings,
       owners: bookings.owners,

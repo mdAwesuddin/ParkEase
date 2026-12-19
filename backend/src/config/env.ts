@@ -5,13 +5,61 @@ const booleanEnv = z
   .union([z.boolean(), z.string()])
   .transform((v) => v === true || v === 'true')
 
+const trustProxyEnv = z
+  .union([z.boolean(), z.number(), z.string()])
+  .default('false')
+  .transform((v): boolean | number | string => {
+    if (typeof v === 'boolean' || typeof v === 'number') return v
+    const trimmed = v.trim()
+    if (trimmed === '' || trimmed === 'false' || trimmed === '0') return false
+    if (trimmed === 'true') return true
+    if (/^\d+$/.test(trimmed)) return Number(trimmed)
+    return trimmed
+  })
+
+function isLocalOrPlaceholderUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value)
+    const host = parsed.hostname.toLowerCase()
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.endsWith('.example')
+    )
+  } catch {
+    return true
+  }
+}
+
+function isDevPlaceholderSecret(value: string): boolean {
+  const lower = value.toLowerCase()
+  return (
+    lower.includes('dev-only') ||
+    lower.includes('replace-with') ||
+    lower.includes('changeme') ||
+    lower.includes('example-secret') ||
+    lower.includes('test-secret')
+  )
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    APP_ENV: z.enum(['local', 'test', 'staging', 'production']).default('local'),
+    HOST: z.string().trim().min(1).default('0.0.0.0'),
     PORT: z.coerce.number().int().positive().default(4000),
+    TRUST_PROXY: trustProxyEnv,
+    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
     FRONTEND_URL: z.string().url().default('http://localhost:5173'),
     BACKEND_URL: z.string().url().default('http://localhost:4000'),
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
+    COOKIE_DOMAIN: z.string().trim().optional().default(''),
+    COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+    SUPPORT_EMAIL: z.string().trim().optional().default(''),
 
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
 
@@ -112,6 +160,26 @@ const envSchema = z
     RATE_LIMIT_GROWTH_MAX: z.coerce.number().int().positive().default(60),
     PUBLIC_SITE_URL: z.string().url().default('http://localhost:5173'),
     GROWTH_SWEEP_INTERVAL_MS: z.coerce.number().int().min(10000).max(3600000).default(300000),
+
+    // Phase 10: Production Readiness, Redis, Distributed Workers & Cloud Object Storage
+    REDIS_ENABLED: booleanEnv.default(false),
+    REDIS_URL: z.string().trim().optional().default(''),
+    REDIS_TLS: booleanEnv.default(false),
+    REDIS_KEY_PREFIX: z.string().trim().default('parqorbit:'),
+    WORKERS_ENABLED: booleanEnv.default(true),
+    STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+    S3_REGION: z.string().trim().optional().default(''),
+    S3_ENDPOINT: z.string().trim().optional().default(''),
+    S3_PUBLIC_BUCKET: z.string().trim().optional().default(''),
+    S3_PRIVATE_BUCKET: z.string().trim().optional().default(''),
+    S3_PUBLIC_CDN_URL: z.string().trim().optional().default(''),
+    S3_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(180),
+    S3_ACCESS_KEY_ID: z.string().trim().optional().default(''),
+    S3_SECRET_ACCESS_KEY: z.string().trim().optional().default(''),
+    S3_FORCE_PATH_STYLE: booleanEnv.default(false),
+    RATE_LIMIT_BOOKING_CREATE_MAX: z.coerce.number().int().positive().default(30),
+    RATE_LIMIT_UPLOAD_MAX: z.coerce.number().int().positive().default(30),
+    RATE_LIMIT_ADMIN_MAX: z.coerce.number().int().positive().default(180),
   })
   .superRefine((val, ctx) => {
     if (val.RAZORPAY_ROUTE_ENABLED && !val.PAYMENTS_ENABLED) {
@@ -209,6 +277,162 @@ const envSchema = z
           })
         }
       }
+    }
+  })
+  .superRefine((val, ctx) => {
+    if (val.REDIS_ENABLED && !val.REDIS_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['REDIS_URL'],
+        message: 'REDIS_URL is required when REDIS_ENABLED=true.',
+      })
+    }
+
+    if (val.STORAGE_PROVIDER === 's3') {
+      if (!val.S3_REGION) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['S3_REGION'],
+          message: 'S3_REGION is required when STORAGE_PROVIDER=s3.',
+        })
+      }
+      if (!val.S3_PUBLIC_BUCKET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['S3_PUBLIC_BUCKET'],
+          message: 'S3_PUBLIC_BUCKET is required when STORAGE_PROVIDER=s3.',
+        })
+      }
+      if (!val.S3_PRIVATE_BUCKET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['S3_PRIVATE_BUCKET'],
+          message: 'S3_PRIVATE_BUCKET is required when STORAGE_PROVIDER=s3.',
+        })
+      }
+      if (val.S3_PUBLIC_BUCKET && val.S3_PRIVATE_BUCKET && val.S3_PUBLIC_BUCKET === val.S3_PRIVATE_BUCKET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['S3_PRIVATE_BUCKET'],
+          message: 'S3_PRIVATE_BUCKET must be separate from S3_PUBLIC_BUCKET to isolate owner verification documents.',
+        })
+      }
+      if (val.S3_PUBLIC_CDN_URL) {
+        try {
+          new URL(val.S3_PUBLIC_CDN_URL)
+        } catch {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['S3_PUBLIC_CDN_URL'],
+            message: 'S3_PUBLIC_CDN_URL must be a valid URL.',
+          })
+        }
+      }
+    }
+
+    if (val.NODE_ENV !== 'production') {
+      return
+    }
+
+    // Strict fail-closed production guardrails
+    if (val.APP_ENV === 'local' || val.APP_ENV === 'test') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['APP_ENV'],
+        message: 'APP_ENV must be "staging" or "production" when NODE_ENV=production.',
+      })
+    }
+
+    if (val.JWT_ACCESS_SECRET === val.JWT_REFRESH_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_REFRESH_SECRET'],
+        message: 'JWT_REFRESH_SECRET must be distinct from JWT_ACCESS_SECRET in production.',
+      })
+    }
+
+    for (const [key, secretVal] of [
+      ['JWT_ACCESS_SECRET', val.JWT_ACCESS_SECRET],
+      ['JWT_REFRESH_SECRET', val.JWT_REFRESH_SECRET],
+      ['OTP_HASH_SECRET', val.OTP_HASH_SECRET],
+      ['QR_TOKEN_SECRET', val.QR_TOKEN_SECRET ?? ''],
+    ] as const) {
+      if (!secretVal || secretVal.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} must be explicitly configured (min 32 chars) in production.`,
+        })
+      } else if (isDevPlaceholderSecret(secretVal)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} cannot use a development placeholder value in production.`,
+        })
+      }
+    }
+
+    if (val.QR_TOKEN_SECRET && val.QR_TOKEN_SECRET === val.OTP_HASH_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['QR_TOKEN_SECRET'],
+        message: 'QR_TOKEN_SECRET must be distinct from OTP_HASH_SECRET in production.',
+      })
+    }
+
+    const mailHostLower = val.MAIL_HOST.trim().toLowerCase()
+    if (
+      mailHostLower === 'localhost' ||
+      mailHostLower === '127.0.0.1' ||
+      mailHostLower === 'mailpit' ||
+      val.MAIL_PORT === 1025
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MAIL_HOST'],
+        message: 'Development SMTP / Mailpit cannot be used when NODE_ENV=production.',
+      })
+    }
+
+    if (val.MAIL_FROM.toLowerCase().includes('.local') || val.MAIL_FROM.toLowerCase().includes('.example')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['MAIL_FROM'],
+        message: 'MAIL_FROM must use a verified production domain (not .local or .example).',
+      })
+    }
+
+    for (const [key, urlVal] of [
+      ['FRONTEND_URL', val.FRONTEND_URL],
+      ['BACKEND_URL', val.BACKEND_URL],
+      ['PUBLIC_SITE_URL', val.PUBLIC_SITE_URL],
+    ] as const) {
+      if (isLocalOrPlaceholderUrl(urlVal) || !urlVal.startsWith('https://')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `${key} must be an HTTPS non-localhost production URL when NODE_ENV=production.`,
+        })
+      }
+    }
+
+    const origins = val.CORS_ORIGIN.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
+    if (origins.length === 0 || origins.some((o) => o === '*' || isLocalOrPlaceholderUrl(o) || !o.startsWith('https://'))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CORS_ORIGIN'],
+        message: 'CORS_ORIGIN must list explicit HTTPS non-localhost origin(s) in production (wildcards disallowed).',
+      })
+    }
+
+    if (val.STORAGE_PROVIDER !== 's3') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['STORAGE_PROVIDER'],
+        message: 'STORAGE_PROVIDER must be "s3" in production to avoid ephemeral local disk uploads.',
+      })
     }
   })
 

@@ -45,6 +45,7 @@ export function createAdminRouter(deps: {
   auditService?: AdminAuditService
   emailService?: EmailService
   realtimeService?: RealtimeService
+  adminRateLimiter?: RequestHandler
 }): Router {
   const router = Router()
   const adminListingsService = new AdminListingsService(deps.prisma, {
@@ -59,6 +60,7 @@ export function createAdminRouter(deps: {
   router.get(
     '/overview',
     ...adminGuard,
+    ...(deps.adminRateLimiter ? [deps.adminRateLimiter] : []),
     validateQuery(adminOverviewQuerySchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {

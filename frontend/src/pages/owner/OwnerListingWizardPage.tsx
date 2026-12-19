@@ -201,13 +201,13 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
   const [landmark, setLandmark] = useState(initialListing?.landmark ?? '')
   const [city, setCity] = useState(initialListing?.city ?? '')
   const [stateProvince, setStateProvince] = useState(initialListing?.state ?? '')
-  const [country, setCountry] = useState(initialListing?.country ?? 'United States')
+  const [country, setCountry] = useState(initialListing?.country ?? 'India')
   const [postalCode, setPostalCode] = useState(initialListing?.postalCode ?? '')
   const [latitude, setLatitude] = useState(
-    initialListing ? String(initialListing.latitude) : '47.6062',
+    initialListing ? String(initialListing.latitude) : '17.3850',
   )
   const [longitude, setLongitude] = useState(
-    initialListing ? String(initialListing.longitude) : '-122.3321',
+    initialListing ? String(initialListing.longitude) : '78.4867',
   )
   const [entranceLatitude, setEntranceLatitude] = useState(
     initialListing?.entranceLatitude !== null && initialListing?.entranceLatitude !== undefined
@@ -688,7 +688,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                   <Label htmlFor="contact-name">Site Contact Name</Label>
                   <Input
                     id="contact-name"
-                    placeholder="e.g. Jordan Lee"
+                    placeholder="Enter site contact name"
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                   />
@@ -697,7 +697,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                   <Label htmlFor="contact-phone">Site Contact Phone</Label>
                   <Input
                     id="contact-phone"
-                    placeholder="+1-206-555-0199"
+                    placeholder="Enter phone number"
                     value={contactPhone}
                     onChange={(e) => setContactPhone(e.target.value)}
                   />
@@ -707,7 +707,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                   <Input
                     id="contact-email"
                     type="email"
-                    placeholder="ops@garage.example"
+                    placeholder="Enter site operations email"
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                   />
@@ -725,7 +725,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
             <CardTitle>Address, Map Pin &amp; Vehicle Entrance</CardTitle>
             <CardDescription>
               Set the exact facility coordinates and optional separate vehicle entrance coordinates
-              for accurate PostGIS proximity search.
+              for accurate map navigation and nearby search.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -734,7 +734,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 <Label htmlFor="address-line1">Street Address *</Label>
                 <Input
                   id="address-line1"
-                  placeholder="210 First Ave S"
+                  placeholder="Enter street address"
                   value={addressLine1}
                   onChange={(e) => setAddressLine1(e.target.value)}
                 />
@@ -743,7 +743,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 <Label htmlFor="landmark">Nearby Landmark</Label>
                 <Input
                   id="landmark"
-                  placeholder="Near Pike Place Market"
+                  placeholder="Enter nearby landmark"
                   value={landmark}
                   onChange={(e) => setLandmark(e.target.value)}
                 />
@@ -752,7 +752,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 <Label htmlFor="city">City *</Label>
                 <Input
                   id="city"
-                  placeholder="Seattle"
+                  placeholder="Enter city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                 />
@@ -762,7 +762,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                   <Label htmlFor="state">State / Region *</Label>
                   <Input
                     id="state"
-                    placeholder="WA"
+                    placeholder="Enter state"
                     value={stateProvince}
                     onChange={(e) => setStateProvince(e.target.value)}
                   />
@@ -771,7 +771,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                   <Label htmlFor="postal-code">Postal Code *</Label>
                   <Input
                     id="postal-code"
-                    placeholder="98104"
+                    placeholder="Enter postal code"
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
                   />
@@ -781,7 +781,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 <Label htmlFor="country">Country *</Label>
                 <Input
                   id="country"
-                  placeholder="United States"
+                  placeholder="Enter country"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
                 />
@@ -790,7 +790,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 <Label htmlFor="address-line2">Suite / Gate / Block (Optional)</Label>
                 <Input
                   id="address-line2"
-                  placeholder="South Tower Ramp"
+                  placeholder="Enter gate, basement, or tower details"
                   value={addressLine2}
                   onChange={(e) => setAddressLine2(e.target.value)}
                 />
@@ -889,8 +889,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
           <CardHeader>
             <CardTitle>Supported Vehicle Types &amp; Capacity</CardTitle>
             <CardDescription>
-              Configure total parking capacity per vehicle category. Individual slot reservations
-              will be introduced in Phase 4.
+              Configure total parking bay capacity for each supported vehicle category.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -1289,8 +1288,7 @@ function ListingWizardForm({ initialListing }: WizardFormProps) {
                 </div>
               ) : availableAmenities.length === 0 ? (
                 <p className="text-sm text-slate-500">
-                  No amenities found yet. Restart the backend or run database seeding to populate
-                  default amenities.
+                  No amenities are currently available. Please refresh or try again shortly.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
