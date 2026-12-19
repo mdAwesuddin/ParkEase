@@ -206,7 +206,7 @@ export class AuthService {
           requestIp: params.requestIp?.slice(0, 64),
         },
       })
-    })
+    }, { maxWait: 5000, timeout: 10000 })
 
     try {
       await this.emailService.sendOtpEmail({

@@ -20,7 +20,7 @@ import { CSRF_COOKIE_NAME, REFRESH_COOKIE_NAME } from '../src/modules/sessions/c
 
 export const TEST_DB_URL =
   process.env.TEST_DATABASE_URL ||
-  'postgresql://parkease:parkease_dev_password@localhost:5432/parkease_test?schema=public'
+  'postgresql://parkease:parkease_dev_password@127.0.0.1:5433/parkease_test?schema=public'
 
 // Valid 1x1 PNG binary buffer (passes magic-byte validation)
 export const SAMPLE_PNG_BUFFER = Buffer.from(
